@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>이미지 메타데이터 분석기</title>
+  <script src="https://cdn.jsdelivr.net/npm/exifr/dist/full.umd.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background-color: #f8fafc;
+      color: #1e293b;
+      padding: 30px 16px;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 820px;
+      background: #ffffff;
+      padding: 28px;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+      height: fit-content;
+    }
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    p.subtitle {
+      font-size: 0.9rem;
+      color: #64748b;
+      margin-bottom: 20px;
+    }
+    .db-status {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .db-badge {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #cbd5e1;
+    }
+    .db-badge.ready {
+      background-color: #10b981;
+    }
+    .upload-zone {
+      display: block;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: #f1f5f9;
+      user-select: none;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: #3b82f6;
+      background: #eff6ff;
+    }
+    .upload-zone * {
+      pointer-events: none;
+    }
+    input[type="file"] {
+      display: none;
+    }
+    .preview-container {
+      margin-top: 20px;
+      text-align: center;
+      display: none;
+    }
+    .preview-container img {
+      max-width: 100%;
+      max-height: 280px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+    .result-section {
+      margin-top: 24px;
+      display: none;
+    }
+    .section-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 24px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      vertical-align: top;
+      word-break: break-all;
+    }
+    th {
+      width: 32%;
+      color: #475569;
+      background-color: #f8fafc;
+      font-weight: 600;
+    }
+    td {
+      color: #0f172a;
+    }
+    .address-highlight {
+      font-weight: 600;
+      color: #0f172a;
+      margin-bottom: 4px;
+      word-break: keep-all;
+    }
+    .coords-sub {
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+    .map-links-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .map-link-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: opacity 0.15s ease;
+    }
+    .map-link-btn:hover {
+      opacity: 0.85;
+    }
+    .btn-naver {
+      background-color: #03c75a;
+      color: #ffffff;
+    }
+    .btn-kakao {
+      background-color: #fee500;
+      color: #191919;
+    }
+    .btn-google {
+      background-color: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .raw-table-wrapper {
+      max-height: 280px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+    .raw-table-wrapper table {
+      margin-bottom: 0;
+    }
+    .tag-count {
+      font-size: 0.85rem;
+      color: #64748b;
+      font-weight: normal;
+    }
+
+    /* 다운로드 액션 카드 */
+    .action-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 16px;
+    }
+    .action-desc {
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+    .btn-action-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-clear-gps {
+      background-color: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      flex: 1;
+      transition: background-color 0.15s;
+    }
+    .btn-clear-gps:hover {
+      background-color: #1d4ed8;
+    }
+    .btn-clear-all {
+      background-color: #ef4444;
+      color: #ffffff;
+      border: none;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+    .btn-clear-all:hover {
+      background-color: #dc2626;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>📷 이미지 메타데이터 분석기</h1>
+  <p class="subtitle">사진 메타데이터와 촬영 위치를 확인하고, GPS 위치만 제거해서 안전하게 저장해.</p>
+
+  <div class="db-status">
+    <span class="db-badge" id="dbBadge"></span>
+    <span id="dbStatusText">Google Play 기기 DB 로딩 중...</span>
+  </div>
+
+  <div class="upload-zone" id="dropZone">
+    <strong>클릭해서 이미지를 선택</strong>하거나 이미지를 여기로 드래그 앤 드롭해봐.
+  </div>
+  <input type="file" id="imageInput" accept="image/*">
+
+  <div class="preview-container" id="previewBox">
+    <img id="imagePreview" alt="미리보기">
+  </div>
+
+  <div class="result-section" id="resultBox">
+    <div class="section-title">주요 분석 요약</div>
+    <table>
+      <tbody>
+        <tr>
+          <th>파일명 / 용량</th>
+          <td id="infoFileInfo">-</td>
+        </tr>
+        <tr>
+          <th>기기 제조사 및 모델</th>
+          <td id="infoDevice">-</td>
+        </tr>
+        <tr>
+          <th>해상도 / 화소수(MP)</th>
+          <td id="infoResolution">-</td>
+        </tr>
+        <tr>
+          <th>촬영 날짜 및 시간</th>
+          <td id="infoDate">-</td>
+        </tr>
+        <tr>
+          <th>카메라 설정</th>
+          <td id="infoSettings">-</td>
+        </tr>
+        <tr>
+          <th>촬영 장소 (실제 주소)</th>
+          <td id="infoLocation">-</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="section-title">🛡️ 개인정보 보호 다운로드</div>
+    <div class="action-card">
+      <p class="action-desc">
+        카메라 및 촬영 일시 정보는 그대로 유지하면서 <strong>GPS 위치 정보만 깔끔하게 지운 파일</strong>을 만들거나, 모든 메타데이터를 완전히 날린 파일을 내려받을 수 있어.
+      </p>
+      <div class="btn-action-group">
+        <button type="button" class="btn-clear-gps" id="btnClearGpsOnly">📍 위치(GPS) 정보만 삭제 후 다운로드</button>
+        <button type="button" class="btn-clear-all" id="btnClearAllMeta">전체 메타데이터 완전 삭제 후 다운로드</button>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <span>전체 메타데이터 원본</span>
+      <span class="tag-count" id="tagCount"></span>
+    </div>
+    <div class="raw-table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 35%;">태그 (속성명)</th>
+            <th>값 (Value)</th>
+          </tr>
+        </thead>
+        <tbody id="rawMetaTableBody">
+          <tr>
+            <td colspan="2" style="text-align:center; color:#94a3b8;">추출된 메타데이터가 없어.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const imageInput = document.getElementById('imageInput');
+  const dropZone = document.getElementById('dropZone');
+  const previewBox = document.getElementById('previewBox');
+  const imagePreview = document.getElementById('imagePreview');
+  const resultBox = document.getElementById('resultBox');
+  const dbBadge = document.getElementById('dbBadge');
+  const dbStatusText = document.getElementById('dbStatusText');
+  const rawMetaTableBody = document.getElementById('rawMetaTableBody');
+  const tagCount = document.getElementById('tagCount');
+
+  const btnClearGpsOnly = document.getElementById('btnClearGpsOnly');
+  const btnClearAllMeta = document.getElementById('btnClearAllMeta');
+
+  let currentFile = null;
+  let currentBase64 = null;
+  let playDevicesDict = null;
+  const PLAY_DEVICES_DB_URL = 'https://raw.githubusercontent.com/androidtrackers/certified-android-devices/master/by_device.json';
+
+  async function loadPlayDevicesDB() {
+    try {
+      const res = await fetch(PLAY_DEVICES_DB_URL);
+      if (!res.ok) throw new Error();
+      playDevicesDict = await res.json();
+      dbBadge.classList.add('ready');
+      dbStatusText.textContent = 'Google Play 인증 기기 DB 준비 완료';
+    } catch {
+      dbStatusText.textContent = 'Google Play DB 오프라인 (기본 모델명 표시)';
+    }
+  }
+  loadPlayDevicesDB();
+
+  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(name => {
+    window.addEventListener(name, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    }, false);
+  });
+
+  ['dragenter', 'dragover'].forEach(name => {
+    dropZone.addEventListener(name, () => dropZone.classList.add('dragover'));
+  });
+
+  ['dragleave', 'drop'].forEach(name => {
+    dropZone.addEventListener(name, () => dropZone.classList.remove('dragover'));
+  });
+
+  dropZone.addEventListener('click', () => imageInput.click());
+
+  dropZone.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer;
+    if (dt && dt.files && dt.files.length > 0) {
+      handleImageFile(dt.files[0]);
+    }
+  });
+
+  imageInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) {
+      handleImageFile(e.target.files[0]);
+    }
+  });
+
+  function cleanString(str) {
+    if (!str) return '';
+    return str.toString().replace(/[\x00-\x1F\x7F-\x9F]/g, '').trim();
+  }
+
+  function formatBytes(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  function lookupPlayDevice(make, model) {
+    const cleanMake = cleanString(make);
+    const cleanModel = cleanString(model);
+    if (!cleanMake && !cleanModel) return '정보 없음';
+
+    if (playDevicesDict && cleanModel) {
+      const targetModel = cleanModel.toLowerCase();
+      const targetMake = cleanMake.toLowerCase();
+
+      const prefixMatch = targetModel.match(/^(sm-[a-z0-9]{4})/i);
+      const targetPrefix = prefixMatch ? prefixMatch[1].toLowerCase() : null;
+
+      let bestMatch = null;
+
+      for (const list of Object.values(playDevicesDict)) {
+        if (!Array.isArray(list)) continue;
+        for (const item of list) {
+          if (!item.name || !item.name.trim()) continue;
+
+          const itemBrand = (item.brand || '').toLowerCase();
+          const itemModel = (item.model || '').toLowerCase();
+          const brandMatches = targetMake && (itemBrand.includes(targetMake) || targetMake.includes(itemBrand));
+
+          if (itemModel === targetModel) {
+            if (brandMatches) {
+              return `${item.brand || cleanMake} ${item.name} (${cleanModel})`.trim();
+            }
+            if (!bestMatch) bestMatch = item;
+          }
+
+          if (targetPrefix && itemModel.startsWith(targetPrefix) && brandMatches) {
+            return `${item.brand || cleanMake} ${item.name} (${cleanModel})`.trim();
+          }
+        }
+      }
+
+      if (bestMatch) {
+        return `${bestMatch.brand || cleanMake} ${bestMatch.name} (${cleanModel})`.trim();
+      }
+    }
+
+    if (cleanMake && !cleanModel.toLowerCase().includes(cleanMake.toLowerCase())) {
+      return `${cleanMake} ${cleanModel}`.trim();
+    }
+    return cleanModel || cleanMake;
+  }
+
+  async function fetchAddress(lat, lon) {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=ko`);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      return data.display_name || '주소 정보 없음';
+    } catch {
+      return '주소를 가져오는 중 오류가 발생했어.';
+    }
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function convertImageToJpegDataUrl(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/jpeg', 0.95));
+      };
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function base64ToBlob(base64Data) {
+    const parts = base64Data.split(';base64,');
+    const contentType = parts[0].split(':')[1];
+    const raw = window.atob(parts[1]);
+    const uInt8Array = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; ++i) {
+      uInt8Array[i] = raw.charCodeAt(i);
+    }
+    return new Blob([uInt8Array], { type: contentType });
+  }
+
+  async function handleImageFile(file) {
+    if (!file.type.startsWith('image/')) {
+      alert('이미지 파일만 올려줘.');
+      return;
+    }
+
+    currentFile = file;
+    const objectUrl = URL.createObjectURL(file);
+    imagePreview.src = objectUrl;
+    previewBox.style.display = 'block';
+    resultBox.style.display = 'block';
+
+    const rawBase64 = await fileToBase64(file);
+    if (file.type === 'image/jpeg' || file.type === 'image/jpg') {
+      currentBase64 = rawBase64;
+    } else {
+      currentBase64 = await convertImageToJpegDataUrl(rawBase64);
+    }
+
+    document.getElementById('infoFileInfo').textContent = `${file.name} (${formatBytes(file.size)}, ${file.type || '타입 미상'})`;
+
+    try {
+      const exif = await exifr.parse(file, {
+        tiff: true,
+        exif: true,
+        gps: true,
+        xmp: true,
+        icc: true,
+        iptc: true,
+        jfif: true
+      }) || {};
+
+      document.getElementById('infoDevice').textContent = lookupPlayDevice(exif.Make, exif.Model);
+
+      const img = new Image();
+      img.src = objectUrl;
+      img.onload = () => {
+        const width = exif.ExifImageWidth || exif.ImageWidth || img.naturalWidth;
+        const height = exif.ExifImageHeight || exif.ImageHeight || img.naturalHeight;
+        if (width && height) {
+          const mp = ((width * height) / 1000000).toFixed(1);
+          document.getElementById('infoResolution').textContent = `${width} × ${height} (${mp} MP)`;
+        } else {
+          document.getElementById('infoResolution').textContent = '해상도 확인 불가';
+        }
+      };
+
+      let dateText = '정보 없음';
+      if (exif.DateTimeOriginal instanceof Date) {
+        dateText = exif.DateTimeOriginal.toLocaleString('ko-KR');
+      } else if (exif.DateTimeOriginal || exif.CreateDate || exif.ModifyDate) {
+        dateText = cleanString(exif.DateTimeOriginal || exif.CreateDate || exif.ModifyDate);
+      }
+      document.getElementById('infoDate').textContent = dateText;
+
+      const settings = [];
+      if (exif.FNumber) settings.push(`f/${exif.FNumber}`);
+      if (exif.ExposureTime) {
+        settings.push(exif.ExposureTime >= 1 ? `${exif.ExposureTime}s` : `1/${Math.round(1 / exif.ExposureTime)}s`);
+      }
+      if (exif.ISO) settings.push(`ISO ${exif.ISO}`);
+      if (exif.FocalLength) settings.push(`${exif.FocalLength}mm`);
+      document.getElementById('infoSettings').textContent = settings.length > 0 ? settings.join(', ') : '정보 없음';
+
+      const locationCell = document.getElementById('infoLocation');
+      if (exif.latitude !== undefined && exif.longitude !== undefined) {
+        const lat = exif.latitude;
+        const lon = exif.longitude;
+        const alt = (exif.GPSAltitude || exif.altitude) ? ` (고도: ${exif.GPSAltitude || exif.altitude}m)` : '';
+
+        const naverMapUrl = `https://map.naver.com/v5/?c=${lon},${lat},17,0,0,0,dh`;
+        const kakaoMapUrl = `https://map.kakao.com/link/map/촬영장소,${lat},${lon}`;
+        const googleMapUrl = `https://www.google.com/maps?q=${lat},${lon}`;
+
+        locationCell.innerHTML = `<em>주소 확인 중...</em>`;
+
+        fetchAddress(lat, lon).then(address => {
+          locationCell.innerHTML = `
+            <div class="address-highlight">📍 ${address}</div>
+            <div class="coords-sub">좌표: 위도 ${lat.toFixed(6)}, 경도 ${lon.toFixed(6)}${alt}</div>
+            <div class="map-links-group">
+              <a class="map-link-btn btn-naver" href="${naverMapUrl}" target="_blank">네이버 지도</a>
+              <a class="map-link-btn btn-kakao" href="${kakaoMapUrl}" target="_blank">카카오맵</a>
+              <a class="map-link-btn btn-google" href="${googleMapUrl}" target="_blank">구글 지도</a>
+            </div>
+          `;
+        });
+      } else {
+        locationCell.textContent = '위치 정보(GPS) 없음';
+      }
+
+      rawMetaTableBody.innerHTML = '';
+      const keys = Object.keys(exif).sort();
+
+      if (keys.length === 0) {
+        rawMetaTableBody.innerHTML = `<tr><td colspan="2" style="text-align:center; color:#94a3b8;">추출 가능한 메타데이터가 존재하지 않아.</td></tr>`;
+        tagCount.textContent = `(0개 태그)`;
+      } else {
+        tagCount.textContent = `(총 ${keys.length}개 태그 발견)`;
+        keys.forEach(key => {
+          let val = exif[key];
+          if (val instanceof Date) {
+            val = val.toLocaleString('ko-KR');
+          } else if (val instanceof Uint8Array || ArrayBuffer.isView(val)) {
+            val = `[바이너리 데이터: ${val.byteLength} 바이트]`;
+          } else if (typeof val === 'object' && val !== null) {
+            try {
+              val = JSON.stringify(val);
+            } catch {
+              val = String(val);
+            }
+          } else {
+            val = cleanString(String(val));
+          }
+
+          const tr = document.createElement('tr');
+          const th = document.createElement('th');
+          th.textContent = key;
+          const td = document.createElement('td');
+          td.textContent = val;
+          tr.appendChild(th);
+          tr.appendChild(td);
+          rawMetaTableBody.appendChild(tr);
+        });
+      }
+
+    } catch (error) {
+      console.error(error);
+      alert('메타데이터 파싱 중 문제가 발생했어.');
+    }
+  }
+
+  // GPS(위치)만 단독 제거 후 다운로드
+  btnClearGpsOnly.addEventListener('click', () => {
+    if (!currentBase64) {
+      alert('먼저 이미지를 업로드해줘.');
+      return;
+    }
+
+    try {
+      let exifObj = { "0th": {}, "Exif": {}, "GPS": {}, "Interop": {}, "1st": {}, "thumbnail": null };
+      try {
+        exifObj = piexif.load(currentBase64);
+      } catch {}
+
+      // GPS 객체 블록만 완전히 삭제
+      exifObj["GPS"] = {};
+
+      const exifBytes = piexif.dump(exifObj);
+      const newBase64 = piexif.insert(exifBytes, currentBase64);
+      const blob = base64ToBlob(newBase64);
+
+      const origName = currentFile ? currentFile.name.replace(/\.[^/.]+$/, "") : "image";
+      downloadBlob(blob, `${origName}_nogps.jpg`);
+    } catch {
+      alert('GPS 삭제 중 오류가 발생했어.');
+    }
+  });
+
+  // 전체 메타데이터 스트립 후 다운로드
+  btnClearAllMeta.addEventListener('click', () => {
+    if (!currentBase64) {
+      alert('먼저 이미지를 업로드해줘.');
+      return;
+    }
+
+    try {
+      const cleanBase64 = piexif.remove(currentBase64);
+      const blob = base64ToBlob(cleanBase64);
+
+      const origName = currentFile ? currentFile.name.replace(/\.[^/.]+$/, "") : "image";
+      downloadBlob(blob, `${origName}_nometa.jpg`);
+    } catch {
+      alert('메타데이터 삭제 중 오류가 발생했어.');
+    }
+  });
+</script>
+
+</body>
+</html>

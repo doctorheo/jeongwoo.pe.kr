@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>영정사진 짤 생성기</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Malgun Gothic', sans-serif;
+    background-color: #161616;
+    color: #f0f0f0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 15px;
+    min-height: 100vh;
+  }
+  h1 {
+    font-size: 1.45rem;
+    margin-bottom: 18px;
+    letter-spacing: -0.5px;
+    color: #e5e5e5;
+  }
+  .controls {
+    background: #242424;
+    padding: 18px 20px;
+    border-radius: 10px;
+    width: 100%;
+    max-width: 440px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    border: 1px solid #333;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  label {
+    font-size: 0.9rem;
+    color: #ccc;
+    display: flex;
+    justify-content: space-between;
+  }
+  input[type="file"] {
+    background: #333;
+    padding: 8px;
+    border-radius: 5px;
+    color: #fff;
+    cursor: pointer;
+    border: 1px solid #444;
+  }
+  input[type="range"] {
+    width: 100%;
+    cursor: pointer;
+  }
+  .options-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.88rem;
+    cursor: pointer;
+    color: #ddd;
+  }
+  .canvas-wrapper {
+    position: relative;
+    box-shadow: 0 18px 45px rgba(0,0,0,0.9);
+    line-height: 0;
+    border-radius: 2px;
+  }
+  canvas {
+    max-width: 100%;
+    height: auto;
+    cursor: grab;
+    touch-action: none;
+    display: block;
+  }
+  canvas:active {
+    cursor: grabbing;
+  }
+  .hint {
+    font-size: 0.8rem;
+    color: #888;
+    margin-top: 12px;
+    text-align: center;
+  }
+  button {
+    background: #e6e6e6;
+    color: #111;
+    border: none;
+    padding: 12px;
+    font-size: 1rem;
+    font-weight: bold;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  button:hover {
+    background: #ffffff;
+  }
+  button:disabled {
+    background: #444;
+    color: #777;
+    cursor: not-allowed;
+  }
+</style>
+</head>
+<body>
+
+  <h1>영정사진 짤 생성기</h1>
+
+  <div class="controls">
+    <div class="control-group">
+      <label for="upload">1. 사진 선택</label>
+      <input type="file" id="upload" accept="image/*">
+    </div>
+
+    <div class="control-group">
+      <label for="zoom">
+        <span>2. 크기 조절 (확대/축소)</span>
+        <span id="zoom-val">100%</span>
+      </label>
+      <input type="range" id="zoom" min="0.2" max="3" step="0.02" value="1" disabled>
+    </div>
+
+    <div class="options-row">
+      <label class="checkbox-group">
+        <input type="checkbox" id="glass-toggle" checked>
+        <span>액자 유리 반사광</span>
+      </label>
+      <label class="checkbox-group">
+        <input type="checkbox" id="mat-toggle" checked>
+        <span>흰색 속지(매트보드)</span>
+      </label>
+    </div>
+
+    <button id="download" disabled>이미지 저장하기</button>
+  </div>
+
+  <div class="canvas-wrapper">
+    <!-- 외곽 액자 프레임까지 포함된 캔버스 -->
+    <canvas id="canvas" width="460" height="560"></canvas>
+  </div>
+  <p class="hint">마우스 드래그(또는 터치)로 사진 위치를 조절하세요.</p>
+
+<script>
+  const uploadInput = document.getElementById('upload');
+  const zoomSlider = document.getElementById('zoom');
+  const zoomVal = document.getElementById('zoom-val');
+  const glassToggle = document.getElementById('glass-toggle');
+  const matToggle = document.getElementById('mat-toggle');
+  const downloadBtn = document.getElementById('download');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+
+  let img = new Image();
+  let isImgLoaded = false;
+
+  // 액자 두께 상수
+  const FRAME_SIZE = 32;
+
+  // 이미지 위치 및 크기 상태
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  // 드래그 상태
+  let isDragging = false;
+  let startX = 0;
+  let startY = 0;
+
+  // 사진이 들어가는 내부 영역 계산
+  function getInnerBounds() {
+    const matSize = matToggle.checked ? 14 : 0;
+    const pad = FRAME_SIZE + matSize;
+    return {
+      x: pad,
+      y: pad,
+      w: canvas.width - pad * 2,
+      h: canvas.height - pad * 2,
+      matSize
+    };
+  }
+
+  // 입체 나무/검은 몰딩 액자 테두리 그리기
+  function drawRealisticFrame() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const f = FRAME_SIZE;
+
+    ctx.save();
+
+    // 4면 사다리꼴(마이터 조인트) 그라데이션으로 몰딩 굴곡 표현
+    // 상단 프레임
+    let gradTop = ctx.createLinearGradient(0, 0, 0, f);
+    gradTop.addColorStop(0, '#121212');
+    gradTop.addColorStop(0.15, '#2b2b2b');
+    gradTop.addColorStop(0.45, '#191919');
+    gradTop.addColorStop(0.82, '#303030');
+    gradTop.addColorStop(1, '#0a0a0a');
+    ctx.fillStyle = gradTop;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w - f, f);
+    ctx.lineTo(f, f);
+    ctx.closePath();
+    ctx.fill();
+
+    // 하단 프레임
+    let gradBot = ctx.createLinearGradient(0, h, 0, h - f);
+    gradBot.addColorStop(0, '#090909');
+    gradBot.addColorStop(0.2, '#1f1f1f');
+    gradBot.addColorStop(0.55, '#121212');
+    gradBot.addColorStop(0.85, '#282828');
+    gradBot.addColorStop(1, '#080808');
+    ctx.fillStyle = gradBot;
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(w, h);
+    ctx.lineTo(w - f, h - f);
+    ctx.lineTo(f, h - f);
+    ctx.closePath();
+    ctx.fill();
+
+    // 좌측 프레임
+    let gradLeft = ctx.createLinearGradient(0, 0, f, 0);
+    gradLeft.addColorStop(0, '#141414');
+    gradLeft.addColorStop(0.18, '#2d2d2d');
+    gradLeft.addColorStop(0.5, '#171717');
+    gradLeft.addColorStop(0.85, '#2c2c2c');
+    gradLeft.addColorStop(1, '#0b0b0b');
+    ctx.fillStyle = gradLeft;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(f, f);
+    ctx.lineTo(f, h - f);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // 우측 프레임
+    let gradRight = ctx.createLinearGradient(w, 0, w - f, 0);
+    gradRight.addColorStop(0, '#0a0a0a');
+    gradRight.addColorStop(0.2, '#222222');
+    gradRight.addColorStop(0.55, '#141414');
+    gradRight.addColorStop(0.85, '#262626');
+    gradRight.addColorStop(1, '#080808');
+    ctx.fillStyle = gradRight;
+    ctx.beginPath();
+    ctx.moveTo(w, 0);
+    ctx.lineTo(w - f, f);
+    ctx.lineTo(w - f, h - f);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // 45도 모서리 접합선(마이터 조인트) 미세 음영
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(f, f);
+    ctx.moveTo(w, 0); ctx.lineTo(w - f, f);
+    ctx.moveTo(0, h); ctx.lineTo(f, h - f);
+    ctx.moveTo(w, h); ctx.lineTo(w - f, h - f);
+    ctx.stroke();
+
+    // 프레임 안쪽 은은한 실버/다크 베벨 테두리
+    ctx.strokeStyle = '#3a3a3a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(f + 0.5, f + 0.5, w - f * 2 - 1, h - f * 2 - 1);
+
+    // 외곽 하이라이트
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+
+    ctx.restore();
+  }
+
+  // 실제 천 리본 띠 그리기 (프레임 모서리를 감싸는 형태)
+  function drawRealisticRibbons() {
+    const w = canvas.width;
+    const ribbonW = 34;
+    const dist = 108; // 모서리에서 띠까지의 거리
+
+    function drawSingleRibbon(isLeft) {
+      ctx.save();
+
+      // 1. 프레임과 유리 위에 드리워지는 부드러운 그림자
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetX = isLeft ? 3 : -3;
+      ctx.shadowOffsetY = 5;
+
+      // 띠의 4개 꼭짓점 좌표 계산
+      let p1, p2, p3, p4;
+      if (isLeft) {
+        p1 = { x: 0, y: dist };
+        p2 = { x: dist, y: 0 };
+        p3 = { x: dist + ribbonW, y: 0 };
+        p4 = { x: 0, y: dist + ribbonW };
+      } else {
+        p1 = { x: w - dist, y: 0 };
+        p2 = { x: w, y: dist };
+        p3 = { x: w, y: dist + ribbonW };
+        p4 = { x: w - dist - ribbonW, y: 0 };
+      }
+
+      // 띠 수직 방향 그라데이션 (천의 둥근 볼륨감과 미세 광택)
+      let grad;
+      if (isLeft) {
+        grad = ctx.createLinearGradient(0, dist, ribbonW * 0.7, dist + ribbonW * 0.7);
+      } else {
+        grad = ctx.createLinearGradient(w, dist, w - ribbonW * 0.7, dist + ribbonW * 0.7);
+      }
+      grad.addColorStop(0, '#080808');
+      grad.addColorStop(0.25, '#1d1d1d');
+      grad.addColorStop(0.5, '#262626'); // 중앙 직물 광택
+      grad.addColorStop(0.78, '#161616');
+      grad.addColorStop(1, '#050505');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.lineTo(p4.x, p4.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // 그림자 초기화 후 디테일 추가
+      ctx.shadowColor = 'transparent';
+
+      // 2. 천 직물 가로줄 미세 텍스처(그로그랭 리본 느낌)
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+      ctx.lineWidth = 1;
+      for (let i = -20; i < dist + ribbonW + 20; i += 3) {
+        ctx.beginPath();
+        if (isLeft) {
+          ctx.moveTo(0, i);
+          ctx.lineTo(i, 0);
+        } else {
+          ctx.moveTo(w, i);
+          ctx.lineTo(w - i, 0);
+        }
+        ctx.stroke();
+      }
+
+      // 3. 액자 턱(FRAME_SIZE)을 넘어갈 때 생기는 천의 미세한 접힘 명암
+      const f = FRAME_SIZE;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      if (isLeft) {
+        ctx.fillRect(f - 2, 0, 5, dist + ribbonW);
+        ctx.fillRect(0, f - 2, dist + ribbonW, 5);
+      } else {
+        ctx.fillRect(w - f - 3, 0, 5, dist + ribbonW);
+        ctx.fillRect(w - dist - ribbonW, f - 2, dist + ribbonW, 5);
+      }
+      ctx.restore();
+
+      // 4. 리본 양 끝단 재봉선(스티치) 마감 디테일
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      if (isLeft) {
+        ctx.moveTo(0, dist + 3);
+        ctx.lineTo(dist + 3, 0);
+        ctx.moveTo(0, dist + ribbonW - 3);
+        ctx.lineTo(dist + ribbonW - 3, 0);
+      } else {
+        ctx.moveTo(w - dist - 3, 0);
+        ctx.lineTo(w, dist + 3);
+        ctx.moveTo(w - dist - ribbonW + 3, 0);
+        ctx.lineTo(w, dist + ribbonW - 3);
+      }
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    drawSingleRibbon(true);  // 왼쪽 위 띠
+    drawSingleRibbon(false); // 오른쪽 위 띠
+  }
+
+  // 전체 렌더링
+  function render() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const f = FRAME_SIZE;
+    const inner = getInnerBounds();
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. 프레임 내부 배경 (매트보드 또는 어두운 배경)
+    ctx.fillStyle = matToggle.checked ? '#eae8e3' : '#181818';
+    ctx.fillRect(f, f, w - f * 2, h - f * 2);
+
+    // 2. 사진 영역 클리핑 및 렌더링
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(inner.x, inner.y, inner.w, inner.h);
+    ctx.clip();
+
+    ctx.fillStyle = '#1c1c1c';
+    ctx.fillRect(inner.x, inner.y, inner.w, inner.h);
+
+    if (isImgLoaded) {
+      ctx.save();
+      // 영정사진 특유의 차분한 흑백 + 은은한 인물 톤
+      ctx.filter = 'grayscale(100%) contrast(112%) brightness(97%)';
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+      ctx.restore();
+
+      // 비네팅 효과
+      const grad = ctx.createRadialGradient(
+        inner.x + inner.w / 2, inner.y + inner.h / 2, inner.w * 0.32,
+        inner.x + inner.w / 2, inner.y + inner.h / 2, inner.h * 0.72
+      );
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.32)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(inner.x, inner.y, inner.w, inner.h);
+    } else {
+      ctx.fillStyle = '#777';
+      ctx.font = '15px Malgun Gothic, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('위에서 사진을 업로드해주세요', w / 2, h / 2);
+    }
+    ctx.restore();
+
+    // 3. 흰색 속지(매트보드)가 켜져 있을 때 안쪽 단차 그림자
+    if (matToggle.checked) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(inner.x, inner.y, inner.w, inner.h);
+
+      // 매트보드 단면 하이라이트
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(inner.x - 1, inner.y - 1, inner.w + 2, inner.h + 2);
+      ctx.restore();
+    }
+
+    // 4. 액자 유리 반사광 및 프레임 내부 그림자
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(f, f, w - f * 2, h - f * 2);
+    ctx.clip();
+
+    if (glassToggle.checked) {
+      // 대각선 은은한 유리 반사 하이라이트
+      const glassGrad = ctx.createLinearGradient(f, f, w - f, h - f);
+      glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.13)');
+      glassGrad.addColorStop(0.38, 'rgba(255, 255, 255, 0.03)');
+      glassGrad.addColorStop(0.42, 'rgba(255, 255, 255, 0.0)');
+      glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+      ctx.fillStyle = glassGrad;
+      ctx.fillRect(f, f, w - f * 2, h - f * 2);
+    }
+
+    // 액자 프레임이 유리/속지 위에 드리우는 깊은 안쪽 그림자
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#000';
+    ctx.strokeRect(f - 5, f - 5, w - f * 2 + 10, h - f * 2 + 10);
+    ctx.restore();
+
+    // 5. 입체 몰딩 액자 프레임 그리기
+    drawRealisticFrame();
+
+    // 6. 액자 바깥쪽까지 감싸는 검은 리본 띠 그리기
+    drawRealisticRibbons();
+  }
+
+  // 이미지 업로드
+  uploadInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      img = new Image();
+      img.onload = () => {
+        isImgLoaded = true;
+        zoomSlider.disabled = false;
+        downloadBtn.disabled = false;
+
+        const inner = getInnerBounds();
+        const scaleX = inner.w / img.width;
+        const scaleY = inner.h / img.height;
+        scale = Math.max(scaleX, scaleY);
+
+        zoomSlider.min = (scale * 0.3).toFixed(2);
+        zoomSlider.max = (scale * 3).toFixed(2);
+        zoomSlider.value = scale;
+        zoomVal.textContent = '100%';
+
+        offsetX = inner.x + (inner.w - img.width * scale) / 2;
+        offsetY = inner.y + (inner.h - img.height * scale) / 2;
+
+        render();
+      };
+      img.src = event.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // 줌 슬라이더 조절
+  zoomSlider.addEventListener('input', (e) => {
+    if (!isImgLoaded) return;
+    const newScale = parseFloat(e.target.value);
+    const inner = getInnerBounds();
+    const centerX = inner.x + inner.w / 2;
+    const centerY = inner.y + inner.h / 2;
+
+    offsetX = centerX - (centerX - offsetX) * (newScale / scale);
+    offsetY = centerY - (centerY - offsetY) * (newScale / scale);
+    scale = newScale;
+
+    const baseScale = Math.max(inner.w / img.width, inner.h / img.height);
+    zoomVal.textContent = Math.round((scale / baseScale) * 100) + '%';
+
+    render();
+  });
+
+  glassToggle.addEventListener('change', render);
+  matToggle.addEventListener('change', render);
+
+  // 마우스/터치 드래그 이동
+  function getPointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  function startDrag(e) {
+    if (!isImgLoaded) return;
+    isDragging = true;
+    const pos = getPointerPos(e);
+    startX = pos.x - offsetX;
+    startY = pos.y - offsetY;
+  }
+
+  function moveDrag(e) {
+    if (!isDragging || !isImgLoaded) return;
+    e.preventDefault();
+    const pos = getPointerPos(e);
+    offsetX = pos.x - startX;
+    offsetY = pos.y - startY;
+    render();
+  }
+
+  function endDrag() {
+    isDragging = false;
+  }
+
+  canvas.addEventListener('mousedown', startDrag);
+  window.addEventListener('mousemove', moveDrag);
+  window.addEventListener('mouseup', endDrag);
+
+  canvas.addEventListener('touchstart', startDrag, { passive: false });
+  window.addEventListener('touchmove', moveDrag, { passive: false });
+  window.addEventListener('touchend', endDrag);
+
+  canvas.addEventListener('wheel', (e) => {
+    if (!isImgLoaded) return;
+    e.preventDefault();
+    const step = parseFloat(zoomSlider.step) * 2;
+    let nextVal = parseFloat(zoomSlider.value) + (e.deltaY < 0 ? step : -step);
+    nextVal = Math.min(Math.max(nextVal, parseFloat(zoomSlider.min)), parseFloat(zoomSlider.max));
+    zoomSlider.value = nextVal;
+    zoomSlider.dispatchEvent(new Event('input'));
+  }, { passive: false });
+
+  downloadBtn.addEventListener('click', () => {
+    if (!isImgLoaded) return;
+    const link = document.createElement('a');
+    link.download = '영정사진.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+
+  render();
+</script>
+</body>
+</html>

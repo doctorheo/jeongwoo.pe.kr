@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 연령대 측정기</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 480px;
+            text-align: center;
+        }
+        h1 { color: #333; margin-bottom: 10px; font-size: 24px; }
+        .status-badge {
+            display: inline-block;
+            font-size: 13px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            background-color: #fff3cd;
+            color: #856404;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .status-badge.ready {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .input-group { margin-bottom: 15px; text-align: left; }
+        label { display: block; margin-bottom: 6px; font-weight: bold; color: #555; }
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+            background: #fafafa;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover { background-color: #1976D2; }
+        button:disabled { background-color: #cccccc; cursor: not-allowed; }
+        .preview-wrapper {
+            position: relative;
+            display: inline-block;
+            margin-top: 15px;
+            max-width: 100%;
+        }
+        #preview {
+            max-width: 100%;
+            max-height: 280px;
+            border-radius: 8px;
+            display: none;
+        }
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+        #loading { display: none; color: #555; margin: 15px 0; font-weight: bold; }
+        #result { margin-top: 25px; text-align: left; }
+        .summary-box {
+            background-color: #f0f7ff;
+            border-left: 4px solid #2196F3;
+            padding: 12px 15px;
+            border-radius: 6px;
+            margin-bottom: 18px;
+            font-size: 15px;
+            color: #222;
+        }
+        .rank-item { margin-bottom: 14px; }
+        .rank-title { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+        .bar-container { background-color: #e0e0e0; border-radius: 8px; overflow: hidden; height: 16px; }
+        .bar { height: 100%; background-color: #78909c; width: 0%; transition: width 0.5s ease; }
+        .rank-1 .bar { background-color: #2196F3; }
+        .rank-1 .rank-title { color: #1565C0; font-size: 15px; }
+        .error-box { background-color: #ffebee; color: #c62828; padding: 14px; border-radius: 6px; margin-top: 15px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📊 AI 연령대 측정기</h1>
+    <div id="modelStatus" class="status-badge">⏳ 얼굴 인식 모델 불러오는 중...</div>
+
+    <div class="input-group">
+        <label for="imageInput">사진 선택</label>
+        <input type="file" id="imageInput" accept="image/*" disabled>
+    </div>
+
+    <div class="preview-wrapper">
+        <img id="preview" alt="미리보기" crossorigin="anonymous">
+        <canvas id="overlay"></canvas>
+    </div>
+
+    <button id="analyzeBtn" disabled style="margin-top: 15px;">나이 측정하기</button>
+
+    <div id="loading">🔍 얼굴 특징 분석 중...</div>
+    <div id="result"></div>
+</div>
+
+<script>
+    const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+    const modelStatus = document.getElementById('modelStatus');
+    const imageInput = document.getElementById('imageInput');
+    const preview = document.getElementById('preview');
+    const overlay = document.getElementById('overlay');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const loading = document.getElementById('loading');
+    const resultDiv = document.getElementById('result');
+
+    let modelsLoaded = false;
+    let imageReady = false;
+
+    window.addEventListener('DOMContentLoaded', async () => {
+        try {
+            await Promise.all([
+                faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+                faceapi.nets.ageGenderNet.loadFromUri(MODEL_URL)
+            ]);
+            modelsLoaded = true;
+            modelStatus.textContent = '✅ 무료 로컬 AI 모델 준비 완료';
+            modelStatus.classList.add('ready');
+            imageInput.disabled = false;
+        } catch (err) {
+            modelStatus.textContent = '❌ 모델 로드 실패 (인터넷 연결 확인 필요)';
+            modelStatus.style.backgroundColor = '#ffebee';
+            modelStatus.style.color = '#c62828';
+            console.error(err);
+        }
+    });
+
+    imageInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        resultDiv.innerHTML = '';
+        const ctx = overlay.getContext('2d');
+        ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            preview.onload = () => {
+                imageReady = true;
+                analyzeBtn.disabled = !(modelsLoaded && imageReady);
+            };
+            preview.src = event.target.result;
+            preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    });
+
+    analyzeBtn.addEventListener('click', async () => {
+        if (!modelsLoaded || !imageReady) return;
+
+        resultDiv.innerHTML = '';
+        loading.style.display = 'block';
+        analyzeBtn.disabled = true;
+
+        try {
+            const detections = await faceapi
+                .detectAllFaces(preview, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
+                .withAgeAndGender();
+
+            if (!detections || detections.length === 0) {
+                throw new Error('사진에서 얼굴을 찾지 못했어. 정면이 잘 보이는 다른 사진으로 시도해 봐!');
+            }
+
+            // 가장 크게 잡힌 얼굴 기준으로 분석
+            detections.sort((a, b) => (b.detection.box.width * b.detection.box.height) - (a.detection.box.width * a.detection.box.height));
+            const target = detections[0];
+
+            // 얼굴 박스 그리기
+            const displaySize = { width: preview.clientWidth, height: preview.clientHeight };
+            faceapi.matchDimensions(overlay, displaySize);
+            const resized = faceapi.resizeResults(target, displaySize);
+            const box = resized.detection.box;
+            const drawBox = new faceapi.draw.DrawBox(box, {
+                label: `약 ${Math.round(target.age)}세`,
+                boxColor: '#2196F3'
+            });
+            drawBox.draw(overlay);
+
+            // 추정 나이를 연령대별 확률(%)로 변환
+            const rankings = calculateAgeDistribution(target.age);
+            renderResult(rankings, target.age);
+
+        } catch (error) {
+            resultDiv.innerHTML = `<div class="error-box">⚠️ ${error.message}</div>`;
+        } finally {
+            loading.style.display = 'none';
+            analyzeBtn.disabled = false;
+        }
+    });
+
+    function calculateAgeDistribution(estimatedAge) {
+        const groups = [
+            { label: '10대', center: 15, sigma: 5.5 },
+            { label: '20대', center: 24.5, sigma: 6.0 },
+            { label: '30대', center: 34.5, sigma: 6.5 },
+            { label: '40대', center: 44.5, sigma: 7.0 },
+            { label: '50대 이상', center: 58.0, sigma: 9.0 }
+        ];
+
+        // 가우시안 분포 기반 가중치 계산
+        let weights = groups.map(g => {
+            const diff = estimatedAge - g.center;
+            const score = Math.exp(-(diff * diff) / (2 * g.sigma * g.sigma));
+            return { age_group: g.label, raw: score };
+        });
+
+        const totalWeight = weights.reduce((sum, item) => sum + item.raw, 0);
+
+        // 반올림 후 합계 100% 보정
+        let results = weights.map(item => ({
+            age_group: item.age_group,
+            probability: Math.round((item.raw / totalWeight) * 100)
+        }));
+
+        results.sort((a, b) => b.probability - a.probability);
+
+        const currentSum = results.reduce((sum, item) => sum + item.probability, 0);
+        if (currentSum !== 100) {
+            results[0].probability += (100 - currentSum);
+        }
+
+        return results.map((item, index) => ({
+            rank: index + 1,
+            age_group: item.age_group,
+            probability: Math.max(0, item.probability)
+        }));
+    }
+
+    function renderResult(data, rawAge) {
+        let html = `
+            <div class="summary-box">
+                추정 나이: <strong>약 ${rawAge.toFixed(1)}세</strong> (가장 가까운 구간: <strong>${data[0].age_group}</strong>)
+            </div>
+            <h3>🔍 연령대 확률 순위</h3>
+        `;
+
+        data.forEach(item => {
+            html += `
+                <div class="rank-item rank-${item.rank}">
+                    <div class="rank-title">
+                        <span>${item.rank}등: ${item.age_group}</span>
+                        <span>${item.probability}%</span>
+                    </div>
+                    <div class="bar-container">
+                        <div class="bar" style="width: ${item.probability}%"></div>
+                    </div>
+                </div>
+            `;
+        });
+
+        resultDiv.innerHTML = html;
+    }
+</script>
+
+</body>
+</html>

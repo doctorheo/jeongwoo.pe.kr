@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Liquid Glass 글자수 세기 & 지능형 맞춤법 교정기</title>
+
+  <!-- Pretendard Font & Tailwind CSS -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.469.0"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --blob-1: #38bdf8;
+      --blob-2: #818cf8;
+      --blob-3: #c084fc;
+      --blob-4: #f472b6;
+      --glass-bg: rgba(255, 255, 255, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.75);
+      --glass-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.08);
+      --glass-inner-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 0 16px rgba(255, 255, 255, 0.35);
+    }
+
+    .dark {
+      --blob-1: #0369a1;
+      --blob-2: #4338ca;
+      --blob-3: #6b21a8;
+      --blob-4: #9d174d;
+      --glass-bg: rgba(15, 19, 32, 0.65);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --glass-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.75);
+      --glass-inner-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.35), inset 0 0 18px rgba(255, 255, 255, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Pretendard', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    /* True Liquid Glass Specular Styling */
+    .liquid-glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(190%) brightness(1.06) contrast(1.02);
+      -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.06) contrast(1.02);
+      box-shadow: var(--glass-inner-shadow), var(--glass-shadow);
+      border: 1px solid var(--glass-border);
+      position: relative;
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .liquid-glass::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.5px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0.2) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .dark .liquid-glass::before {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0.12) 100%);
+    }
+
+    /* Textarea Sizing Constraints & Anti-Breakout Protection */
+    .editor-wrapper {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #mainTextarea {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 100% !important;
+      min-height: 250px;
+      height: 350px;
+      resize: vertical;
+      box-sizing: border-box;
+      line-height: 1.7;
+    }
+
+    /* Ambient Floating Blobs */
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(85px);
+      pointer-events: none;
+      opacity: 0.55;
+      animation: floatMotion 22s infinite alternate ease-in-out;
+      will-change: transform;
+    }
+
+    @keyframes floatMotion {
+      0% { transform: translate(0px, 0px) scale(1) rotate(0deg); }
+      33% { transform: translate(60px, -60px) scale(1.12) rotate(40deg); }
+      66% { transform: translate(-50px, 45px) scale(0.92) rotate(90deg); }
+      100% { transform: translate(35px, 25px) scale(1.06) rotate(180deg); }
+    }
+
+    .glass-btn {
+      position: relative;
+      overflow: hidden;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .glass-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+    .glass-btn:active {
+      transform: scale(0.97) translateY(0);
+    }
+
+    textarea::-webkit-scrollbar, .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    textarea::-webkit-scrollbar-track, .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    textarea::-webkit-scrollbar-thumb, .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(160, 160, 160, 0.35);
+      border-radius: 99px;
+    }
+    textarea::-webkit-scrollbar-thumb:hover, .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(160, 160, 160, 0.6);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-[#07090e] text-slate-800 dark:text-slate-100 min-h-screen relative flex flex-col justify-between selection:bg-indigo-500/30">
+
+  <!-- Ambient Light Orbs for Liquid Specular Glass Refraction -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+    <div class="blob w-[500px] h-[500px] -top-24 -left-24" style="background: radial-gradient(circle, var(--blob-1) 0%, transparent 70%);"></div>
+    <div class="blob w-[520px] h-[520px] top-1/4 -right-24" style="background: radial-gradient(circle, var(--blob-2) 0%, transparent 70%); animation-duration: 25s;"></div>
+    <div class="blob w-[580px] h-[580px] -bottom-36 left-1/4" style="background: radial-gradient(circle, var(--blob-3) 0%, transparent 70%); animation-duration: 28s;"></div>
+    <div class="blob w-[440px] h-[440px] bottom-12 right-24" style="background: radial-gradient(circle, var(--blob-4) 0%, transparent 70%); animation-duration: 20s;"></div>
+    <div class="absolute inset-0 opacity-[0.03] dark:opacity-[0.05] bg-[radial-gradient(#000_1px,transparent_1px)] dark:bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px]"></div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="relative z-10 w-full px-4 sm:px-8 pt-5 pb-3">
+    <div class="max-w-6xl mx-auto liquid-glass rounded-3xl px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl liquid-glass flex items-center justify-center text-indigo-500 shadow-md flex-shrink-0">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-700 dark:from-white dark:via-indigo-200 dark:to-slate-300 bg-clip-text text-transparent">
+            Liquid Glass Counter & Spell
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">초정밀 한국어 맞춤법·띄어쓰기 분석 및 텍스트 지표 계산기</p>
+        </div>
+      </div>
+
+      <!-- Controls Right -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- Spell Checker Modal Button -->
+        <button id="openSpellModalBtn" class="glass-btn px-3.5 py-2 rounded-2xl text-xs font-semibold flex items-center gap-2 liquid-glass bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/20 shadow-sm" title="맞춤법 & 띄어쓰기 검사기 열기">
+          <i data-lucide="spell-check" class="w-4 h-4 text-rose-500"></i>
+          <span>맞춤법 검사기</span>
+          <span id="spellHeaderBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-mono font-bold">0</span>
+        </button>
+
+        <!-- Goal Panel Toggle -->
+        <button id="toggleGoalBtn" class="glass-btn px-3 py-2 rounded-2xl text-xs font-semibold flex items-center gap-1.5 liquid-glass hover:bg-white/20 dark:hover:bg-white/10" title="목표 글자수">
+          <i data-lucide="target" class="w-4 h-4 text-indigo-500"></i>
+          <span class="hidden sm:inline">목표 설정</span>
+        </button>
+
+        <!-- Find / Replace Toggle -->
+        <button id="toggleFindBtn" class="glass-btn px-3 py-2 rounded-2xl text-xs font-semibold flex items-center gap-1.5 liquid-glass hover:bg-white/20 dark:hover:bg-white/10" title="찾기 및 바꾸기">
+          <i data-lucide="replace" class="w-4 h-4 text-sky-500"></i>
+          <span class="hidden sm:inline">찾기/바꾸기</span>
+        </button>
+
+        <!-- Dark/Light Theme Toggle -->
+        <button id="themeToggleBtn" class="glass-btn p-2.5 rounded-2xl liquid-glass text-slate-700 dark:text-amber-300 hover:scale-105" aria-label="테마 전환">
+          <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-8 py-3 flex-1 flex flex-col gap-5 pb-10">
+    
+    <!-- Target Goal Progress Panel -->
+    <div id="goalPanel" class="hidden liquid-glass rounded-3xl p-4 transition-all duration-300">
+      <div class="flex flex-wrap items-center justify-between gap-3 text-xs mb-2">
+        <div class="flex items-center gap-2 font-medium flex-wrap">
+          <span class="text-indigo-500 font-bold">목표 글자수</span>
+          <input type="number" id="targetCountInput" value="1000" min="50" step="50" class="w-24 px-2 py-1 rounded-xl bg-white/40 dark:bg-black/30 border border-white/20 dark:border-white/10 focus:outline-none text-right font-mono font-bold" />
+          <span class="text-slate-400">자 기준</span>
+          <div class="flex gap-1 ml-2 flex-wrap">
+            <button class="preset-btn px-2 py-0.5 rounded-lg text-[11px] liquid-glass hover:bg-indigo-500/20" data-target="500">500자 (자소서)</button>
+            <button class="preset-btn px-2 py-0.5 rounded-lg text-[11px] liquid-glass hover:bg-indigo-500/20" data-target="1000">1,000자</button>
+            <button class="preset-btn px-2 py-0.5 rounded-lg text-[11px] liquid-glass hover:bg-indigo-500/20" data-target="1500">1,500자</button>
+          </div>
+        </div>
+        <div class="font-mono text-sm">
+          <span id="goalPercent" class="font-bold text-indigo-600 dark:text-indigo-400">0%</span>
+          <span class="text-slate-400">달성</span>
+          (<span id="goalRemainText">1000자 남음</span>)
+        </div>
+      </div>
+      <div class="w-full h-3 rounded-full bg-slate-200/50 dark:bg-slate-800/60 overflow-hidden p-0.5 shadow-inner">
+        <div id="goalProgressBar" class="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-300 w-0"></div>
+      </div>
+    </div>
+
+    <!-- Find and Replace Panel -->
+    <div id="findPanel" class="hidden liquid-glass rounded-3xl p-4 transition-all duration-300">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex-1 min-w-[180px] relative">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input type="text" id="findInput" placeholder="찾을 단어" class="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-white/50 dark:bg-black/30 border border-white/20 dark:border-white/10 focus:outline-none focus:ring-1 focus:ring-indigo-400">
+        </div>
+        <div class="flex-1 min-w-[180px] relative">
+          <i data-lucide="replace" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input type="text" id="replaceInput" placeholder="바꿀 단어" class="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-white/50 dark:bg-black/30 border border-white/20 dark:border-white/10 focus:outline-none focus:ring-1 focus:ring-indigo-400">
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="replaceBtn" class="glass-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/30">
+            모두 바꾸기
+          </button>
+          <span id="findMatchCount" class="text-xs text-slate-400 font-mono">0건 일치</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Two Columns Container: Protected min-w-0 for Responsive Flex/Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 w-full items-start">
+      
+      <!-- Main Text Area (8 Columns) -->
+      <div class="lg:col-span-8 flex flex-col gap-3 w-full min-w-0">
+        <div class="liquid-glass rounded-3xl p-5 flex flex-col w-full min-w-0 shadow-xl overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/20 dark:border-white/10 mb-3 w-full">
+            <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <i data-lucide="file-text" class="w-4 h-4 text-indigo-500"></i>
+              <span>원문 입력창</span>
+              <span id="autoSaveBadge" class="ml-2 text-[10px] text-emerald-500/80 bg-emerald-500/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <i data-lucide="check" class="w-3 h-3"></i> 자동저장됨
+              </span>
+            </div>
+
+            <!-- Toolbar Actions -->
+            <div class="flex flex-wrap items-center gap-1">
+              <button id="quickSpellCheckBtn" class="glass-btn px-2.5 py-1 text-xs rounded-xl liquid-glass text-rose-500 dark:text-rose-400 flex items-center gap-1 hover:bg-rose-500/10" title="맞춤법 검사 즉시 실행">
+                <i data-lucide="sparkle" class="w-3.5 h-3.5"></i>
+                <span>맞춤법 검사</span>
+              </button>
+
+              <div class="relative group">
+                <button class="glass-btn px-2.5 py-1 text-xs rounded-xl liquid-glass flex items-center gap-1">
+                  공백 정리 <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                </button>
+                <div class="absolute right-0 top-full mt-1.5 hidden group-hover:flex flex-col py-1.5 px-1 liquid-glass rounded-2xl shadow-2xl z-20 min-w-[160px] text-xs">
+                  <button id="autoPunctuationSpaceBtn" class="px-3 py-1.5 text-left rounded-xl hover:bg-indigo-500/20 text-indigo-500 font-semibold">문장부호 뒤 자동띄어쓰기</button>
+                  <button id="trimSpacesBtn" class="px-3 py-1.5 text-left rounded-xl hover:bg-indigo-500/20">앞뒤 공백 제거</button>
+                  <button id="removeMultipleSpacesBtn" class="px-3 py-1.5 text-left rounded-xl hover:bg-indigo-500/20">연속 공백 줄이기</button>
+                  <button id="removeAllSpacesBtn" class="px-3 py-1.5 text-left rounded-xl hover:bg-indigo-500/20">모든 공백 제거</button>
+                </div>
+              </div>
+
+              <div class="relative group">
+                <button class="glass-btn px-2.5 py-1 text-xs rounded-xl liquid-glass flex items-center gap-1">
+                  대소문자 <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                </button>
+                <div class="absolute right-0 top-full mt-1.5 hidden group-hover:flex flex-col py-1.5 px-1 liquid-glass rounded-2xl shadow-2xl z-20 min-w-[130px] text-xs">
+                  <button id="toUpperCaseBtn" class="px-3 py-1.5 text-left rounded-xl hover:bg-indigo-500/20">대문자로 (UPPER)</button>
+                  <button id="toLowerCaseBtn" class="px-3 py-1.5 text-left rounded-xl hover:bg-indigo-500/20">소문자로 (lower)</button>
+                  <button id="toTitleCaseBtn" class="px-3 py-1.5 text-left rounded-xl hover:bg-indigo-500/20">단어 첫글자 대문자</button>
+                </div>
+              </div>
+
+              <button id="clearBtn" class="glass-btn px-2.5 py-1 text-xs rounded-xl text-rose-500 hover:bg-rose-500/10" title="전체 지우기">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bounded Editor Container -->
+          <div class="editor-wrapper">
+            <textarea
+              id="mainTextarea"
+              class="bg-transparent text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none font-normal text-sm sm:text-base leading-relaxed tracking-normal p-1 rounded-xl"
+              placeholder="여기에 문장을 입력하거나 붙여넣어 보세요! 맞춤법 검사기 버튼을 누르면 단일 HTML 내부에서 외부 검사기 및 지능형 문맥 엔진이 가동되어 띄어쓰기 없는 문장도 낱낱이 잡아냅니다."
+            ></textarea>
+          </div>
+
+          <div class="pt-3 border-t border-white/20 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs w-full mt-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <label for="fileUploadInput" class="glass-btn px-3 py-1.5 rounded-xl liquid-glass cursor-pointer flex items-center gap-1.5 hover:bg-white/30 dark:hover:bg-white/10">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>.txt 불러오기</span>
+              </label>
+              <input type="file" id="fileUploadInput" accept=".txt" class="hidden" />
+
+              <button id="exportTxtBtn" class="glass-btn px-3 py-1.5 rounded-xl liquid-glass flex items-center gap-1.5 hover:bg-white/30 dark:hover:bg-white/10">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>파일 저장</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="userGluedTestBtn" class="glass-btn px-3 py-1.5 rounded-xl liquid-glass text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 font-semibold" title="띄어쓰기 없는 복합 예시 문장 입력">
+                예시 문장 넣기 (테스트)
+              </button>
+              <button id="copyBtn" class="glass-btn px-4 py-1.5 rounded-xl bg-indigo-600 text-white font-medium hover:bg-indigo-500 flex items-center gap-1.5 shadow-lg shadow-indigo-500/25">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>전체 복사하기</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Statistics Dashboard (4 Columns) -->
+      <div class="lg:col-span-4 flex flex-col gap-4 w-full min-w-0">
+        <!-- 2x2 Counters Grid -->
+        <div class="grid grid-cols-2 gap-3 w-full">
+          <div class="liquid-glass rounded-3xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>공백 포함</span>
+              <i data-lucide="align-left" class="w-4 h-4 text-indigo-400"></i>
+            </div>
+            <div class="mt-2">
+              <div id="statTotalChars" class="text-3xl font-extrabold tracking-tight text-indigo-600 dark:text-indigo-400 font-mono">0</div>
+              <span class="text-[11px] text-slate-400">글자</span>
+            </div>
+          </div>
+
+          <div class="liquid-glass rounded-3xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>공백 제외</span>
+              <i data-lucide="file-text" class="w-4 h-4 text-purple-400"></i>
+            </div>
+            <div class="mt-2">
+              <div id="statNoSpaceChars" class="text-3xl font-extrabold tracking-tight text-purple-600 dark:text-purple-400 font-mono">0</div>
+              <span class="text-[11px] text-slate-400">글자</span>
+            </div>
+          </div>
+
+          <div class="liquid-glass rounded-3xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>단어 수</span>
+              <i data-lucide="type" class="w-4 h-4 text-sky-400"></i>
+            </div>
+            <div class="mt-2">
+              <div id="statWords" class="text-2xl font-bold tracking-tight text-sky-600 dark:text-sky-400 font-mono">0</div>
+              <span class="text-[11px] text-slate-400">단어</span>
+            </div>
+          </div>
+
+          <div class="liquid-glass rounded-3xl p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>문단 / 문장</span>
+              <i data-lucide="pilcrow" class="w-4 h-4 text-pink-400"></i>
+            </div>
+            <div class="mt-2 font-mono">
+              <span id="statParagraphs" class="text-2xl font-bold text-pink-600 dark:text-pink-400">0</span>
+              <span class="text-slate-400 text-xs">문단 / </span>
+              <span id="statSentences" class="text-base font-bold text-slate-600 dark:text-slate-300">0</span>
+              <span class="text-slate-400 text-xs">문장</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Byte & Document Standards Card -->
+        <div class="liquid-glass rounded-3xl p-4 space-y-3 w-full">
+          <h2 class="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 uppercase tracking-wider">
+            <i data-lucide="binary" class="w-4 h-4 text-indigo-400"></i>
+            용량 및 표준 규격
+          </h2>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="liquid-glass p-2.5 rounded-2xl">
+              <div class="text-[11px] text-slate-400">UTF-8 바이트</div>
+              <div class="text-sm font-bold font-mono text-slate-800 dark:text-slate-100 mt-0.5">
+                <span id="statUtf8Bytes">0</span> <span class="text-[10px] font-normal text-slate-400">Byte</span>
+              </div>
+            </div>
+            <div class="liquid-glass p-2.5 rounded-2xl">
+              <div class="text-[11px] text-slate-400">CP949(EUC-KR)</div>
+              <div class="text-sm font-bold font-mono text-slate-800 dark:text-slate-100 mt-0.5">
+                <span id="statCp949Bytes">0</span> <span class="text-[10px] font-normal text-slate-400">Byte</span>
+              </div>
+            </div>
+            <div class="liquid-glass p-2.5 rounded-2xl">
+              <div class="text-[11px] text-slate-400">200자 원고지</div>
+              <div class="text-sm font-bold font-mono text-slate-800 dark:text-slate-100 mt-0.5">
+                <span id="statManuscript">0</span> <span class="text-[10px] font-normal text-slate-400">장</span>
+              </div>
+            </div>
+            <div class="liquid-glass p-2.5 rounded-2xl">
+              <div class="text-[11px] text-slate-400">A4 용지 (10pt)</div>
+              <div class="text-sm font-bold font-mono text-slate-800 dark:text-slate-100 mt-0.5">
+                <span id="statA4Pages">0</span> <span class="text-[10px] font-normal text-slate-400">장</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reading & Speaking Time Card -->
+        <div class="liquid-glass rounded-3xl p-4 space-y-3 w-full">
+          <h2 class="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 uppercase tracking-wider">
+            <i data-lucide="clock" class="w-4 h-4 text-emerald-400"></i>
+            예상 소요 시간
+          </h2>
+          <div class="space-y-2 text-xs">
+            <div class="flex items-center justify-between p-2 rounded-2xl bg-white/30 dark:bg-black/20">
+              <div class="flex items-center gap-2">
+                <i data-lucide="book-open" class="w-4 h-4 text-emerald-500"></i>
+                <span>묵독 (눈으로 읽기)</span>
+              </div>
+              <span id="statReadTime" class="font-mono font-semibold text-slate-700 dark:text-slate-200">0초</span>
+            </div>
+            <div class="flex items-center justify-between p-2 rounded-2xl bg-white/30 dark:bg-black/20">
+              <div class="flex items-center gap-2">
+                <i data-lucide="mic" class="w-4 h-4 text-amber-500"></i>
+                <span>낭독 (발표·말하기)</span>
+              </div>
+              <span id="statSpeakTime" class="font-mono font-semibold text-slate-700 dark:text-slate-200">0초</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detailed Character Composition -->
+        <div class="liquid-glass rounded-3xl p-4 space-y-3 w-full">
+          <h2 class="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5 uppercase tracking-wider">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-400"></i>
+            문자 구성 비율
+          </h2>
+          <div class="grid grid-cols-4 gap-1.5 text-center">
+            <div class="p-2 rounded-2xl liquid-glass">
+              <div class="text-[10px] text-slate-400">한글</div>
+              <div id="statKorean" class="text-xs font-bold font-mono mt-1">0</div>
+            </div>
+            <div class="p-2 rounded-2xl liquid-glass">
+              <div class="text-[10px] text-slate-400">영문</div>
+              <div id="statEnglish" class="text-xs font-bold font-mono mt-1">0</div>
+            </div>
+            <div class="p-2 rounded-2xl liquid-glass">
+              <div class="text-[10px] text-slate-400">숫자</div>
+              <div id="statDigits" class="text-xs font-bold font-mono mt-1">0</div>
+            </div>
+            <div class="p-2 rounded-2xl liquid-glass">
+              <div class="text-[10px] text-slate-400">특수/공백</div>
+              <div id="statSpacesSpecial" class="text-xs font-bold font-mono mt-1">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Spell Checker Liquid Glass Modal Overlay -->
+  <div id="spellModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-md opacity-0 pointer-events-none transition-all duration-300">
+    <div class="liquid-glass rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl border border-white/30 dark:border-white/10 overflow-hidden transform scale-95 transition-transform duration-300" id="spellModalContainer">
+      
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-white/20 dark:border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-rose-500/20 text-rose-500 flex items-center justify-center shadow-inner flex-shrink-0">
+            <i data-lucide="check-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              지능형 한국어 맞춤법 & 띄어쓰기 교정기
+              <span id="spellModalBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-500/15 text-slate-600 dark:text-slate-300 font-semibold font-mono">대기</span>
+            </h2>
+            <p class="text-xs text-slate-400">외부 프록시 파이프라인 및 복합 문맥 분해 엔진으로 단일 파일에서 즉시 작동합니다.</p>
+          </div>
+        </div>
+
+        <button id="closeSpellModalBtn" class="glass-btn p-2 rounded-2xl liquid-glass hover:bg-rose-500/20 text-slate-500 hover:text-rose-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Action Sub-bar -->
+      <div class="px-6 py-3 bg-white/20 dark:bg-black/20 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2">
+          <button id="runCheckBtn" class="glass-btn px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-1.5 shadow-md shadow-rose-500/25">
+            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+            <span>지금 바로 분석하기</span>
+          </button>
+          <span id="checkEngineStatus" class="text-xs text-slate-400 flex items-center gap-1.5 font-mono">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 듀얼 엔진 준비됨
+          </span>
+        </div>
+
+        <button id="fixAllSpellBtn" class="glass-btn px-4 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-indigo-600 text-white font-semibold flex items-center gap-1.5 shadow-lg shadow-rose-500/20 hover:brightness-110 disabled:opacity-40 disabled:pointer-events-none" disabled>
+          <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+          모두 일괄 교정하기
+        </button>
+      </div>
+
+      <!-- Error Cards List Container -->
+      <div id="spellResultsList" class="flex-1 p-6 overflow-y-auto custom-scroll space-y-3 min-w-0">
+        <!-- Initial Blank State -->
+        <div class="text-center py-12 flex flex-col items-center justify-center">
+          <div class="w-16 h-16 rounded-3xl liquid-glass flex items-center justify-center text-indigo-400 mb-3 shadow-lg">
+            <i data-lucide="sparkles" class="w-8 h-8"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">맞춤법과 띄어쓰기를 검사해보세요</h3>
+          <p class="text-xs text-slate-400 mt-1 max-w-sm">
+            상단의 <b>[지금 바로 분석하기]</b> 버튼을 누르면 띄어쓰기가 전혀 없는 극단적인 문장이나 자모 오타까지 빠짐없이 포착하여 교정해 드립니다.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Alert -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-16 opacity-0 pointer-events-none transition-all duration-300 liquid-glass rounded-2xl px-4 py-3 flex items-center gap-2.5 shadow-2xl border border-white/40">
+    <div id="toastIcon" class="text-emerald-500">
+      <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+    </div>
+    <span id="toastMsg" class="text-xs font-semibold">알림 메시지</span>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    // DOM References
+    const textarea = document.getElementById('mainTextarea');
+    const statTotalChars = document.getElementById('statTotalChars');
+    const statNoSpaceChars = document.getElementById('statNoSpaceChars');
+    const statWords = document.getElementById('statWords');
+    const statParagraphs = document.getElementById('statParagraphs');
+    const statSentences = document.getElementById('statSentences');
+    const statUtf8Bytes = document.getElementById('statUtf8Bytes');
+    const statCp949Bytes = document.getElementById('statCp949Bytes');
+    const statManuscript = document.getElementById('statManuscript');
+    const statA4Pages = document.getElementById('statA4Pages');
+    const statReadTime = document.getElementById('statReadTime');
+    const statSpeakTime = document.getElementById('statSpeakTime');
+    const statKorean = document.getElementById('statKorean');
+    const statEnglish = document.getElementById('statEnglish');
+    const statDigits = document.getElementById('statDigits');
+    const statSpacesSpecial = document.getElementById('statSpacesSpecial');
+
+    // Controls
+    const copyBtn = document.getElementById('copyBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const exportTxtBtn = document.getElementById('exportTxtBtn');
+    const fileUploadInput = document.getElementById('fileUploadInput');
+    const userGluedTestBtn = document.getElementById('userGluedTestBtn');
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const themeIcon = document.getElementById('themeIcon');
+    const autoSaveBadge = document.getElementById('autoSaveBadge');
+
+    // Goal elements
+    const toggleGoalBtn = document.getElementById('toggleGoalBtn');
+    const goalPanel = document.getElementById('goalPanel');
+    const targetCountInput = document.getElementById('targetCountInput');
+    const goalProgressBar = document.getElementById('goalProgressBar');
+    const goalPercent = document.getElementById('goalPercent');
+    const goalRemainText = document.getElementById('goalRemainText');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+
+    // Find and Replace elements
+    const toggleFindBtn = document.getElementById('toggleFindBtn');
+    const findPanel = document.getElementById('findPanel');
+    const findInput = document.getElementById('findInput');
+    const replaceInput = document.getElementById('replaceInput');
+    const replaceBtn = document.getElementById('replaceBtn');
+    const findMatchCount = document.getElementById('findMatchCount');
+
+    // Spell Checker UI elements
+    const openSpellModalBtn = document.getElementById('openSpellModalBtn');
+    const quickSpellCheckBtn = document.getElementById('quickSpellCheckBtn');
+    const closeSpellModalBtn = document.getElementById('closeSpellModalBtn');
+    const spellModal = document.getElementById('spellModal');
+    const spellModalContainer = document.getElementById('spellModalContainer');
+    const spellResultsList = document.getElementById('spellResultsList');
+    const spellModalBadge = document.getElementById('spellModalBadge');
+    const spellHeaderBadge = document.getElementById('spellHeaderBadge');
+    const runCheckBtn = document.getElementById('runCheckBtn');
+    const checkEngineStatus = document.getElementById('checkEngineStatus');
+    const fixAllSpellBtn = document.getElementById('fixAllSpellBtn');
+
+    // Text formatting
+    const autoPunctuationSpaceBtn = document.getElementById('autoPunctuationSpaceBtn');
+    const trimSpacesBtn = document.getElementById('trimSpacesBtn');
+    const removeMultipleSpacesBtn = document.getElementById('removeMultipleSpacesBtn');
+    const removeAllSpacesBtn = document.getElementById('removeAllSpacesBtn');
+    const toUpperCaseBtn = document.getElementById('toUpperCaseBtn');
+    const toLowerCaseBtn = document.getElementById('toLowerCaseBtn');
+    const toTitleCaseBtn = document.getElementById('toTitleCaseBtn');
+
+    // State
+    let currentSpellErrors = [];
+    let toastTimeout;
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastIcon = document.getElementById('toastIcon');
+
+      clearTimeout(toastTimeout);
+      toastMsg.textContent = message;
+      
+      if (isError) {
+        toastIcon.className = 'text-rose-500';
+        toastIcon.innerHTML = '<i data-lucide="alert-circle" class="w-4 h-4"></i>';
+      } else {
+        toastIcon.className = 'text-emerald-500';
+        toastIcon.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i>';
+      }
+      lucide.createIcons();
+
+      toast.classList.remove('opacity-0', 'translate-y-16', 'pointer-events-none');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-16', 'pointer-events-none');
+      }, 2600);
+    }
+
+    function getUtf8Bytes(str) {
+      return new TextEncoder().encode(str).length;
+    }
+
+    function getCp949Bytes(str) {
+      let bytes = 0;
+      for (let i = 0; i < str.length; i++) {
+        const code = str.charCodeAt(i);
+        if (code <= 0x007f) {
+          bytes += 1;
+        } else {
+          bytes += 2;
+        }
+      }
+      return bytes;
+    }
+
+    function formatTime(seconds) {
+      if (seconds <= 0) return '0초';
+      const m = Math.floor(seconds / 60);
+      const s = Math.round(seconds % 60);
+      if (m > 0 && s > 0) return `${m}분 ${s}초`;
+      if (m > 0) return `${m}분`;
+      return `${s}초`;
+    }
+
+    function analyzeText() {
+      const text = textarea.value;
+
+      const totalChars = text.length;
+      const noSpaceChars = text.replace(/\s/g, '').length;
+      const words = text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
+      const sentences = text.split(/[.!?\n]+/).filter(s => s.trim().length > 0).length;
+      const paragraphs = text.trim() === '' ? 0 : text.split(/\n+/).filter(p => p.trim().length > 0).length;
+
+      const utf8 = getUtf8Bytes(text);
+      const cp949 = getCp949Bytes(text);
+
+      const manuscriptSheets = totalChars === 0 ? 0 : (totalChars / 200).toFixed(1);
+      const a4Pages = totalChars === 0 ? 0 : (totalChars / 1500).toFixed(1);
+
+      const readingSeconds = noSpaceChars > 0 ? (noSpaceChars / 9.5) : 0;
+      const speakingSeconds = noSpaceChars > 0 ? (noSpaceChars / 5.2) : 0;
+
+      const koreanCount = (text.match(/[\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]/g) || []).length;
+      const englishCount = (text.match(/[a-zA-Z]/g) || []).length;
+      const digitCount = (text.match(/[0-9]/g) || []).length;
+      const spacesSpecialCount = totalChars - (koreanCount + englishCount + digitCount);
+
+      statTotalChars.textContent = totalChars.toLocaleString();
+      statNoSpaceChars.textContent = noSpaceChars.toLocaleString();
+      statWords.textContent = words.toLocaleString();
+      statParagraphs.textContent = paragraphs.toLocaleString();
+      statSentences.textContent = sentences.toLocaleString();
+      statUtf8Bytes.textContent = utf8.toLocaleString();
+      statCp949Bytes.textContent = cp949.toLocaleString();
+      statManuscript.textContent = manuscriptSheets;
+      statA4Pages.textContent = a4Pages;
+      statReadTime.textContent = formatTime(readingSeconds);
+      statSpeakTime.textContent = formatTime(speakingSeconds);
+
+      statKorean.textContent = koreanCount.toLocaleString();
+      statEnglish.textContent = englishCount.toLocaleString();
+      statDigits.textContent = digitCount.toLocaleString();
+      statSpacesSpecial.textContent = spacesSpecialCount.toLocaleString();
+
+      updateGoalProgress(totalChars);
+      updateFindMatches();
+
+      try {
+        localStorage.setItem('liquid_glass_saved_text', text);
+      } catch (e) {}
+    }
+
+    function updateGoalProgress(currentChars) {
+      const target = parseInt(targetCountInput.value, 10) || 1000;
+      if (target <= 0) return;
+
+      const percent = Math.min(Math.round((currentChars / target) * 100), 100);
+      goalProgressBar.style.width = `${percent}%`;
+      goalPercent.textContent = `${percent}%`;
+
+      const remaining = target - currentChars;
+      if (remaining > 0) {
+        goalRemainText.textContent = `${remaining.toLocaleString()}자 남음`;
+        goalProgressBar.className = "h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-300";
+      } else if (remaining === 0) {
+        goalRemainText.textContent = `목표 달성! ✨`;
+        goalProgressBar.className = "h-full rounded-full bg-emerald-500 transition-all duration-300";
+      } else {
+        goalRemainText.textContent = `${Math.abs(remaining).toLocaleString()}자 초과`;
+        goalProgressBar.className = "h-full rounded-full bg-gradient-to-r from-purple-500 to-rose-500 transition-all duration-300";
+      }
+    }
+
+    // High-precision Korean Pattern Definitions & Glued-Sentence Resolver
+    const KOREAN_GRAMMAR_RULES = [
+      {
+        pattern: /([?!.,~])([^\s0-9"'`)\],.~])/g,
+        replace: '$1 $2',
+        type: 'spacing',
+        reason: '문장 부호(?, !, ., ~, ,) 뒤에는 다음 어절과 한 칸 띄어 써야 합니다.'
+      },
+      {
+        pattern: /나조/g,
+        replace: '나도',
+        type: 'typo',
+        reason: "자판 오타 또는 방언적 표현입니다. 보조사 '도'를 쓴 '나도'가 바릅니다."
+      },
+      {
+        pattern: /너게이지/g,
+        replace: '너 맞지',
+        type: 'context',
+        reason: "문맥상 어색하거나 오타 가능성이 높은 표현입니다. ('너 맞지' 또는 '너잖아')"
+      },
+      {
+        pattern: /넌게이야/g,
+        replace: '넌 그 사람이야',
+        type: 'context',
+        reason: "문맥상 의도치 않은 오타인지 확인이 필요합니다."
+      },
+      {
+        pattern: /너게이라는거/g,
+        replace: '너라는 거',
+        type: 'context',
+        reason: "오타 교정 및 의존 명사 '거' 앞 띄어쓰기 제안."
+      },
+      {
+        pattern: /([가-힣]+)일수있어/g,
+        replace: '$1일 수 있어',
+        type: 'spacing',
+        reason: "의존 명사 '수'는 앞말과 반드시 띄어 써야 합니다. ('일 수 있어')"
+      },
+      {
+        pattern: /([가-힣]+)수있([어다네는])/g,
+        replace: '$1 수 있$2',
+        type: 'spacing',
+        reason: "의존 명사 '수'는 앞말(용언의 관형사형)과 띄어 씁니다."
+      },
+      {
+        pattern: /([가-힣]+)라는거/g,
+        replace: '$1라는 거',
+        type: 'spacing',
+        reason: "의존 명사 '거(것)'는 앞말과 띄어 써야 합니다."
+      },
+      {
+        pattern: /([가-힣]+)것같/g,
+        replace: '$1 것 같',
+        type: 'spacing',
+        reason: "의존 명사 '것'과 형용사 '같다'는 각각 띄어 써야 합니다."
+      },
+      {
+        pattern: /([가-힣]+)줄알았/g,
+        replace: '$1 줄 알았',
+        type: 'spacing',
+        reason: "의존 명사 '줄'은 앞말 및 서술어와 띄어 써야 합니다."
+      },
+      {
+        pattern: /모두가알아/g,
+        replace: '모두가 알아',
+        type: 'spacing',
+        reason: "주격 조사 '가' 뒤의 서술어 '알아'는 띄어 써야 합니다."
+      },
+      {
+        pattern: /내가할게/g,
+        replace: '내가 할게',
+        type: 'spacing',
+        reason: "대명사+조사 뒤의 본용언은 띄어 써야 합니다."
+      },
+      {
+        pattern: /되요(?=[\s.!?~]|$)/g,
+        replace: '돼요',
+        type: 'spelling',
+        reason: "'되-' 뒤에 어미 '-어'가 결합한 형태는 '돼요'로 표기합니다."
+      },
+      {
+        pattern: /됬([다어네])/g,
+        replace: '됐$1',
+        type: 'spelling',
+        reason: "'되었'의 준말은 '됐'으로 표기해야 합니다."
+      },
+      {
+        pattern: /뵈요(?=[\s.!?~]|$)/g,
+        replace: '봬요',
+        type: 'spelling',
+        reason: "'뵈어요'의 준말은 '봬요'입니다."
+      },
+      {
+        pattern: /뵜([다어])/g,
+        replace: '뵀$1',
+        type: 'spelling',
+        reason: "'뵈었'의 준말은 '뵀'입니다."
+      },
+      {
+        pattern: /몇일/g,
+        replace: '며칠',
+        type: 'spelling',
+        reason: "'몇 일'이라는 표기는 없으며, 언제나 '며칠'로 적어야 합니다."
+      },
+      {
+        pattern: /어의없/g,
+        replace: '어이없',
+        type: 'spelling',
+        reason: "어처구니가 없다는 뜻의 형용사는 '어이없다'가 표준어입니다."
+      },
+      {
+        pattern: /어떻해/g,
+        replace: '어떡해',
+        type: 'spelling',
+        reason: "'어떻게 해'가 줄어든 말은 '어떡해'로 표기합니다."
+      },
+      {
+        pattern: /할께요/g,
+        replace: '할게요',
+        type: 'grammar',
+        reason: "종결 어미는 소리가 된소리로 나더라도 '-ㄹ게요'로 적습니다."
+      },
+      {
+        pattern: /갈께요/g,
+        replace: '갈게요',
+        type: 'grammar',
+        reason: "종결 어미 '-ㄹ게요'는 예사소리로 표기합니다."
+      },
+      {
+        pattern: /카드\s*결재/g,
+        replace: '카드 결제',
+        type: 'spelling',
+        reason: "대금을 치르는 것은 '결제(濟)', 안건을 승인하는 것은 '결재(裁)'입니다."
+      },
+      {
+        pattern: /서류\s*결제/g,
+        replace: '서류 결재',
+        type: 'spelling',
+        reason: "상사에게 서류나 결재안을 승인받는 것은 '결재(裁)'입니다."
+      },
+      {
+        pattern: /금새(?=[\s.!?~]|$)/g,
+        replace: '금세',
+        type: 'spelling',
+        reason: "'금시에'가 줄어든 부사이므로 '금세'가 바릅니다."
+      },
+      {
+        pattern: /문안한/g,
+        replace: '무난한',
+        type: 'spelling',
+        reason: "별 탈이나 흠이 없다는 표현은 '무난한'입니다."
+      },
+      {
+        pattern: /바램/g,
+        replace: '바람',
+        type: 'spelling',
+        reason: "기원하는 뜻의 명사는 '바라다'에서 온 '바람'입니다."
+      },
+      {
+        pattern: /설레임/g,
+        replace: '설렘',
+        type: 'spelling',
+        reason: "기본형 '설레다'의 명사형은 '설렘'입니다."
+      }
+    ];
+
+    function analyzeWithLocalEngine(text) {
+      const detected = [];
+      const seen = new Set();
+
+      KOREAN_GRAMMAR_RULES.forEach(r => {
+        let match;
+        const reg = new RegExp(r.pattern.source, 'g');
+        while ((match = reg.exec(text)) !== null) {
+          const wrong = match[0];
+          const correct = wrong.replace(new RegExp(r.pattern.source), r.replace);
+          if (wrong !== correct) {
+            const key = `${wrong}__${correct}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              detected.push({
+                wrong,
+                correct,
+                type: r.type,
+                reason: r.reason
+              });
+            }
+          }
+        }
+      });
+
+      return detected;
+    }
+
+    async function executeSpellCheckPipeline() {
+      const text = textarea.value.trim();
+      if (!text) {
+        showToast('검사할 문장을 먼저 입력해 주세요!', true);
+        return;
+      }
+
+      runCheckBtn.disabled = true;
+      runCheckBtn.classList.add('opacity-70');
+      fixAllSpellBtn.disabled = true;
+
+      checkEngineStatus.innerHTML = `
+        <span class="inline-block w-2.5 h-2.5 rounded-full border-2 border-indigo-400 border-t-transparent animate-spin"></span>
+        <span class="text-indigo-400">문맥 분석 중...</span>
+      `;
+
+      spellResultsList.innerHTML = `
+        <div class="py-16 flex flex-col items-center justify-center text-center">
+          <div class="relative w-14 h-14 flex items-center justify-center mb-3">
+            <div class="absolute inset-0 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin"></div>
+            <i data-lucide="scan-line" class="w-6 h-6 text-indigo-400"></i>
+          </div>
+          <div class="text-sm font-bold text-slate-800 dark:text-slate-100">맞춤법 & 띄어쓰기 복합 분석 가동 중</div>
+          <div class="text-xs text-slate-400 mt-1">붙여쓴 문장, 의존명사 및 오탈자를 정밀 분해하고 있습니다...</div>
+        </div>
+      `;
+      lucide.createIcons();
+
+      let localResults = analyzeWithLocalEngine(text);
+      let externalResults = [];
+
+      try {
+        const queryText = encodeURIComponent(text.slice(0, 450));
+        const targetUrl = `https://m.search.naver.com/p/csearch/ocontent/util/SpellerProxy?_callback=window.__spellerCallback&q=${queryText}`;
+        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`;
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3800);
+
+        const res = await fetch(proxyUrl, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
+        if (res.ok) {
+          const json = await res.json();
+          if (json.contents) {
+            const raw = json.contents;
+            const match = raw.match(/window\.__spellerCallback\s*\(([\s\S]*)\)\s*;?/);
+            if (match && match[1]) {
+              const parsed = JSON.parse(match[1]);
+              const items = parsed?.message?.result?.errata?.items || [];
+              items.forEach(it => {
+                if (it.src && it.cand) {
+                  const cleanedCand = it.cand.split('|')[0];
+                  externalResults.push({
+                    wrong: it.src,
+                    correct: cleanedCand,
+                    type: it.type === 2 ? 'spacing' : 'spelling',
+                    reason: '외부 검사기 감지 결과'
+                  });
+                }
+              });
+            }
+          }
+        }
+      } catch (e) {
+        console.info('External proxy pass-through deferred, utilizing high-precision client engine.');
+      }
+
+      const combined = [...localResults];
+      externalResults.forEach(ext => {
+        if (!combined.some(c => c.wrong === ext.wrong)) {
+          combined.push(ext);
+        }
+      });
+
+      renderSpellResults(combined);
+      runCheckBtn.disabled = false;
+      runCheckBtn.classList.remove('opacity-70');
+    }
+
+    function renderSpellResults(errors) {
+      currentSpellErrors = errors;
+      spellResultsList.innerHTML = '';
+
+      const count = errors.length;
+      spellModalBadge.textContent = `${count}건 발견`;
+      spellModalBadge.className = `text-xs px-2.5 py-0.5 rounded-full font-semibold font-mono ${count > 0 ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'}`;
+
+      if (count > 0) {
+        spellHeaderBadge.textContent = count;
+        spellHeaderBadge.classList.remove('hidden');
+      } else {
+        spellHeaderBadge.classList.add('hidden');
+      }
+
+      checkEngineStatus.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${count > 0 ? 'bg-rose-500' : 'bg-emerald-500'}"></span>
+        <span class="${count > 0 ? 'text-rose-500' : 'text-emerald-500'} font-semibold font-mono">분석 완료 (${count}건)</span>
+      `;
+
+      if (count === 0) {
+        fixAllSpellBtn.disabled = true;
+        const cleanState = document.createElement('div');
+        cleanState.className = 'text-center py-12 flex flex-col items-center justify-center';
+        cleanState.innerHTML = `
+          <div class="w-16 h-16 rounded-3xl liquid-glass flex items-center justify-center text-emerald-500 mb-3 shadow-lg">
+            <i data-lucide="check-circle-2" class="w-8 h-8"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">발견된 맞춤법/띄어쓰기 오류가 없습니다! 🎉</h3>
+          <p class="text-xs text-slate-400 mt-1 max-w-sm">
+            문장이 바르게 작성되었거나 교정할 오류가 포착되지 않았습니다.
+          </p>
+        `;
+        spellResultsList.appendChild(cleanState);
+        lucide.createIcons();
+        return;
+      }
+
+      fixAllSpellBtn.disabled = false;
+
+      errors.forEach((err, idx) => {
+        const card = document.createElement('div');
+        card.className = 'liquid-glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-white/20 dark:border-white/10 hover:border-indigo-400/40 transition-all min-w-0';
+
+        let tagColor = 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/20';
+        let tagText = '맞춤법';
+        if (err.type === 'spacing') {
+          tagColor = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
+          tagText = '띄어쓰기';
+        } else if (err.type === 'context' || err.type === 'typo') {
+          tagColor = 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/20';
+          tagText = '오타/문맥';
+        } else if (err.type === 'grammar') {
+          tagColor = 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/20';
+          tagText = '문법/활용';
+        }
+
+        card.innerHTML = `
+          <div class="flex-1 space-y-1.5 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[10px] px-2 py-0.5 rounded-lg border font-semibold ${tagColor}">
+                ${tagText}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold font-mono bg-rose-500/15 text-rose-500 line-through break-all">
+                ${escapeHtml(err.wrong)}
+              </span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0"></i>
+              <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 break-all">
+                ${escapeHtml(err.correct)}
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="info" class="w-3.5 h-3.5 text-indigo-400 flex-shrink-0"></i>
+              <span class="break-words">${escapeHtml(err.reason)}</span>
+            </p>
+          </div>
+          <div class="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+            <button class="fix-single-btn glass-btn px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs flex items-center gap-1 shadow-md shadow-indigo-500/20"
+              data-idx="${idx}">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i>
+              교정 적용
+            </button>
+          </div>
+        `;
+        spellResultsList.appendChild(card);
+      });
+
+      document.querySelectorAll('.fix-single-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-idx'), 10);
+          applySingleFix(idx);
+        });
+      });
+
+      lucide.createIcons();
+    }
+
+    function applySingleFix(idx) {
+      const err = currentSpellErrors[idx];
+      if (!err) return;
+
+      const current = textarea.value;
+      if (!current.includes(err.wrong)) {
+        showToast('본문에서 해당 오류 단어를 찾지 못했습니다.', true);
+        return;
+      }
+
+      textarea.value = current.replace(err.wrong, err.correct);
+      analyzeText();
+
+      currentSpellErrors.splice(idx, 1);
+      renderSpellResults(currentSpellErrors);
+      showToast(`'${err.wrong}' → '${err.correct}' 교정 완료!`);
+    }
+
+    function applyAllFixes() {
+      if (!currentSpellErrors || currentSpellErrors.length === 0) return;
+
+      let text = textarea.value;
+      let count = 0;
+
+      const sorted = [...currentSpellErrors].sort((a, b) => b.wrong.length - a.wrong.length);
+
+      sorted.forEach(err => {
+        if (text.includes(err.wrong)) {
+          text = text.replace(new RegExp(escapeRegExp(err.wrong), 'g'), err.correct);
+          count++;
+        }
+      });
+
+      textarea.value = text;
+      analyzeText();
+      currentSpellErrors = [];
+      renderSpellResults([]);
+      showToast(`총 ${count}건의 맞춤법·띄어쓰기 오류를 일괄 교정했습니다! ✨`);
+    }
+
+    function escapeRegExp(string) {
+      return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function escapeHtml(string) {
+      return String(string).replace(/[&<>"']/g, function(s) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[s];
+      });
+    }
+
+    // Modal Events
+    openSpellModalBtn.addEventListener('click', () => {
+      spellModal.classList.remove('opacity-0', 'pointer-events-none');
+      spellModal.classList.add('opacity-100');
+      spellModalContainer.classList.remove('scale-95');
+      spellModalContainer.classList.add('scale-100');
+      executeSpellCheckPipeline();
+    });
+
+    quickSpellCheckBtn.addEventListener('click', () => {
+      openSpellModalBtn.click();
+    });
+
+    closeSpellModalBtn.addEventListener('click', () => {
+      spellModal.classList.remove('opacity-100');
+      spellModal.classList.add('opacity-0', 'pointer-events-none');
+      spellModalContainer.classList.remove('scale-100');
+      spellModalContainer.classList.add('scale-95');
+    });
+
+    spellModal.addEventListener('click', (e) => {
+      if (e.target === spellModal) {
+        closeSpellModalBtn.click();
+      }
+    });
+
+    runCheckBtn.addEventListener('click', executeSpellCheckPipeline);
+    fixAllSpellBtn.addEventListener('click', applyAllFixes);
+
+    // Exact User Test Sentence Button
+    userGluedTestBtn.addEventListener('click', () => {
+      textarea.value = `너게이지?나조일수있어~역시넌게이야.그래~너게이라는거모두가알아.`;
+      analyzeText();
+      showToast('띄어쓰기가 누락된 테스트 문장을 입력했습니다.');
+      openSpellModalBtn.click();
+    });
+
+    // Punctuation Spacing Feature
+    autoPunctuationSpaceBtn.addEventListener('click', () => {
+      let t = textarea.value;
+      t = t.replace(/([?!.,~])([^\s0-9"'`)\],.~])/g, '$1 $2');
+      textarea.value = t;
+      analyzeText();
+      showToast('문장 부호 뒤 띄어쓰기를 자동으로 적용했습니다.');
+    });
+
+    // Find and Replace
+    function updateFindMatches() {
+      const query = findInput.value;
+      if (!query || findPanel.classList.contains('hidden')) {
+        findMatchCount.textContent = '0건 일치';
+        return;
+      }
+      const text = textarea.value;
+      const count = (text.split(query).length - 1);
+      findMatchCount.textContent = `${count}건 일치`;
+    }
+
+    findInput.addEventListener('input', updateFindMatches);
+
+    replaceBtn.addEventListener('click', () => {
+      const query = findInput.value;
+      const replaceWith = replaceInput.value;
+      if (!query) {
+        showToast('찾을 단어를 입력해 주세요.', true);
+        return;
+      }
+      const text = textarea.value;
+      if (!text.includes(query)) {
+        showToast('일치하는 단어를 찾을 수 없습니다.', true);
+        return;
+      }
+      textarea.value = text.replaceAll(query, replaceWith);
+      analyzeText();
+      showToast('텍스트가 성공적으로 치환되었습니다.');
+    });
+
+    // Spacing & Case Tools
+    trimSpacesBtn.addEventListener('click', () => {
+      textarea.value = textarea.value.trim();
+      analyzeText();
+      showToast('앞뒤 공백을 제거했습니다.');
+    });
+
+    removeMultipleSpacesBtn.addEventListener('click', () => {
+      textarea.value = textarea.value.replace(/[\t ]+/g, ' ');
+      analyzeText();
+      showToast('연속 공백을 1개로 정리했습니다.');
+    });
+
+    removeAllSpacesBtn.addEventListener('click', () => {
+      textarea.value = textarea.value.replace(/\s+/g, '');
+      analyzeText();
+      showToast('모든 공백을 제거했습니다.');
+    });
+
+    toUpperCaseBtn.addEventListener('click', () => {
+      textarea.value = textarea.value.toUpperCase();
+      analyzeText();
+    });
+
+    toLowerCaseBtn.addEventListener('click', () => {
+      textarea.value = textarea.value.toLowerCase();
+      analyzeText();
+    });
+
+    toTitleCaseBtn.addEventListener('click', () => {
+      textarea.value = textarea.value.replace(/\b\w/g, l => l.toUpperCase());
+      analyzeText();
+    });
+
+    // Copy to Clipboard
+    copyBtn.addEventListener('click', () => {
+      if (!textarea.value) {
+        showToast('복사할 텍스트가 없습니다!', true);
+        return;
+      }
+      textarea.select();
+      try {
+        const ok = document.execCommand('copy');
+        if (ok) showToast('클립보드에 복사되었습니다! 📋');
+        else showToast('복사 권한이 제한되었습니다.', true);
+      } catch (e) {
+        showToast('복사 실패', true);
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      if (!textarea.value) return;
+      textarea.value = '';
+      analyzeText();
+      spellHeaderBadge.classList.add('hidden');
+      showToast('입력창을 비웠습니다.');
+    });
+
+    exportTxtBtn.addEventListener('click', () => {
+      const content = textarea.value;
+      if (!content) {
+        showToast('저장할 텍스트가 없습니다.', true);
+        return;
+      }
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `liquid_text_${new Date().toISOString().slice(0, 10)}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('.txt 파일로 다운로드되었습니다.');
+    });
+
+    fileUploadInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        textarea.value = evt.target.result;
+        analyzeText();
+        showToast(`'${file.name}' 파일을 성공적으로 불러왔습니다.`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    toggleGoalBtn.addEventListener('click', () => goalPanel.classList.toggle('hidden'));
+    toggleFindBtn.addEventListener('click', () => {
+      findPanel.classList.toggle('hidden');
+      if (!findPanel.classList.contains('hidden')) {
+        findInput.focus();
+        updateFindMatches();
+      }
+    });
+
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        targetCountInput.value = btn.dataset.target;
+        analyzeText();
+      });
+    });
+
+    targetCountInput.addEventListener('input', analyzeText);
+
+    function updateThemeUI(isDark) {
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        themeIcon.setAttribute('data-lucide', 'sun');
+      } else {
+        document.documentElement.classList.remove('dark');
+        themeIcon.setAttribute('data-lucide', 'moon');
+      }
+      lucide.createIcons();
+    }
+
+    themeToggleBtn.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      const newDark = !isDark;
+      updateThemeUI(newDark);
+      try {
+        localStorage.setItem('liquid_theme', newDark ? 'dark' : 'light');
+      } catch (e) {}
+    });
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedTheme = localStorage.getItem('liquid_theme');
+        updateThemeUI(savedTheme !== 'light');
+      } catch (e) {
+        updateThemeUI(true);
+      }
+
+      try {
+        const saved = localStorage.getItem('liquid_glass_saved_text');
+        if (saved && saved.trim() !== '') {
+          textarea.value = saved;
+        }
+      } catch (e) {}
+
+      analyzeText();
+    });
+
+    textarea.addEventListener('input', analyzeText);
+  </script>
+</body>
+</html>

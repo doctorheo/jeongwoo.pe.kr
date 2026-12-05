@@ -80,8 +80,10 @@
             position: absolute;
             top: 0;
             left: 0;
-            pointer-events: none;
+            touch-action: none;
+            cursor: crosshair;
         }
+        .hint { font-size: 12px; color: #888; margin: 6px 0 0; }
         #loading { display: none; color: #555; margin: 15px 0; font-weight: bold; }
         #result { margin-top: 25px; text-align: left; }
         .summary-box {
@@ -113,10 +115,18 @@
         <input type="file" id="imageInput" accept="image/*" disabled>
     </div>
 
+    <div class="input-group">
+        <label>분석 모드</label>
+        <label style="font-weight: normal;"><input type="radio" name="mode" value="face" checked> 얼굴 인식 (실제 사람 사진)</label>
+        <label style="font-weight: normal;"><input type="radio" name="mode" value="whole"> 전체 이미지 (캐릭터·그림)</label>
+    </div>
+
     <div class="preview-wrapper">
         <img id="preview" alt="미리보기" crossorigin="anonymous">
         <canvas id="overlay"></canvas>
     </div>
+
+    <p class="hint">전체 이미지 모드: 사진 위를 드래그해 얼굴만 선택할 수 있어요. (선택하지 않으면 전체 분석)</p>
 
     <button id="analyzeBtn" disabled style="margin-top: 15px;">나이 측정하기</button>
 
@@ -136,6 +146,46 @@
 
     let modelsLoaded = false;
     let imageReady = false;
+    let selection = null; // 화면 좌표 기준 선택 영역 {x, y, w, h}
+    let dragStart = null;
+
+    function drawSelection() {
+        const ctx = overlay.getContext('2d');
+        ctx.clearRect(0, 0, overlay.width, overlay.height);
+        if (!selection) return;
+        ctx.strokeStyle = '#2196F3';
+        ctx.lineWidth = 2;
+        ctx.fillStyle = 'rgba(33,150,243,0.15)';
+        ctx.fillRect(selection.x, selection.y, selection.w, selection.h);
+        ctx.strokeRect(selection.x, selection.y, selection.w, selection.h);
+    }
+    function pos(e) {
+        const r = overlay.getBoundingClientRect();
+        return {
+            x: Math.min(Math.max(e.clientX - r.left, 0), overlay.width),
+            y: Math.min(Math.max(e.clientY - r.top, 0), overlay.height)
+        };
+    }
+    overlay.addEventListener('pointerdown', (e) => {
+        if (!imageReady || document.querySelector('input[name="mode"]:checked').value !== 'whole') return;
+        overlay.setPointerCapture(e.pointerId);
+        dragStart = pos(e);
+        selection = null;
+        drawSelection();
+    });
+    overlay.addEventListener('pointermove', (e) => {
+        if (!dragStart) return;
+        const p = pos(e);
+        selection = {
+            x: Math.min(dragStart.x, p.x), y: Math.min(dragStart.y, p.y),
+            w: Math.abs(p.x - dragStart.x), h: Math.abs(p.y - dragStart.y)
+        };
+        drawSelection();
+    });
+    overlay.addEventListener('pointerup', () => {
+        dragStart = null;
+        if (selection && (selection.w < 10 || selection.h < 10)) { selection = null; drawSelection(); }
+    });
 
     window.addEventListener('DOMContentLoaded', async () => {
         try {
@@ -171,6 +221,9 @@
         reader.onload = (event) => {
             preview.onload = () => {
                 imageReady = true;
+                selection = null;
+                overlay.width = preview.clientWidth;
+                overlay.height = preview.clientHeight;
                 analyzeBtn.disabled = !(modelsLoaded && imageReady);
             };
             preview.src = event.target.result;
@@ -187,6 +240,28 @@
         analyzeBtn.disabled = true;
 
         try {
+            const mode = document.querySelector('input[name="mode"]:checked').value;
+            if (mode === 'whole') {
+                // 이미지 전체를 정사각형 캔버스에 맞춰 넣고 나이/성별 모델에 직접 입력
+                const size = 256;
+                const c = document.createElement('canvas');
+                c.width = c.height = size;
+                const cctx = c.getContext('2d');
+                cctx.fillStyle = '#fff';
+                cctx.fillRect(0, 0, size, size);
+                // 선택 영역이 있으면 그 부분만, 없으면 이미지 전체를 사용
+                const k = preview.naturalWidth / preview.clientWidth;
+                const sx = selection ? selection.x * k : 0;
+                const sy = selection ? selection.y * k : 0;
+                const w = selection ? selection.w * k : preview.naturalWidth;
+                const h = selection ? selection.h * k : preview.naturalHeight;
+                const s = Math.min(size / w, size / h);
+                cctx.drawImage(preview, sx, sy, w, h, (size - w * s) / 2, (size - h * s) / 2, w * s, h * s);
+                const { age } = await faceapi.nets.ageGenderNet.predictAgeAndGender(c);
+                renderResult(calculateAgeDistribution(age), age);
+                return;
+            }
+
             const detections = await faceapi
                 .detectAllFaces(preview, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 }))
                 .withAgeAndGender();

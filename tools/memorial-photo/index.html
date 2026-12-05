@@ -23,7 +23,7 @@
     color: #e5e5e5;
   }
   .controls {
-    background: #242424;
+    background: #fff;
     padding: 18px 20px;
     border-radius: 10px;
     width: 100%;
@@ -32,8 +32,9 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
-    border: 1px solid #333;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    border: none;
+    background: #fff;
   }
   .control-group {
     display: flex;
@@ -42,17 +43,18 @@
   }
   label {
     font-size: 0.9rem;
-    color: #ccc;
+    color: #555;
+    font-weight: bold;
     display: flex;
     justify-content: space-between;
   }
   input[type="file"] {
-    background: #333;
+    background: #fafafa;
     padding: 8px;
-    border-radius: 5px;
-    color: #fff;
+    border-radius: 6px;
+    color: #333;
     cursor: pointer;
-    border: 1px solid #444;
+    border: 1px solid #ddd;
   }
   input[type="range"] {
     width: 100%;
@@ -69,11 +71,11 @@
     gap: 7px;
     font-size: 0.88rem;
     cursor: pointer;
-    color: #ddd;
+    color: #555;
   }
   .canvas-wrapper {
     position: relative;
-    box-shadow: 0 18px 45px rgba(0,0,0,0.9);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
     line-height: 0;
     border-radius: 2px;
   }
@@ -94,8 +96,8 @@
     text-align: center;
   }
   button {
-    background: #e6e6e6;
-    color: #111;
+    background: #2196F3;
+    color: #fff;
     border: none;
     padding: 12px;
     font-size: 1rem;
@@ -105,16 +107,18 @@
     transition: background 0.2s;
   }
   button:hover {
-    background: #ffffff;
+    background: #1976D2;
   }
   button:disabled {
-    background: #444;
-    color: #777;
+    background: #cccccc;
+    color: #fff;
     cursor: not-allowed;
   }
 </style>
+<link rel="stylesheet" href="/assets/common.css">
 </head>
-<body>
+<body class="tool">
+<a class="back-btn" href="/">← 돌아가기</a>
 
   <h1>영정사진 짤 생성기</h1>
 

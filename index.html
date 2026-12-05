@@ -5,48 +5,92 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jeongwoo</title>
     <style>
+        * { box-sizing: border-box; }
         body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f4f4;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f6f9;
             color: #333;
-            text-align: center;
-            margin: 50px 20px;
+            margin: 0;
+            padding: 40px 20px 60px;
         }
-        .container {
-            background: white;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-            display: inline-block;
-            max-width: 480px;
-            width: 100%;
-            box-sizing: border-box;
+        main { max-width: 960px; margin: 0 auto; }
+        h1 { font-size: 26px; text-align: center; margin: 0 0 6px; color: #333; }
+        .lead { text-align: center; color: #777; margin: 0 0 36px; }
+        h2 { font-size: 18px; color: #555; margin: 32px 0 14px; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
         }
-        h1 { font-size: 24px; color: #444; }
-        h2 { font-size: 16px; color: #888; margin: 28px 0 10px; }
-        .button {
-            display: block;
-            padding: 12px 20px;
-            margin: 8px 0;
-            font-size: 16px;
-            color: white;
-            background: #007bff;
-            border-radius: 5px;
+        .tile {
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
             text-decoration: none;
-            transition: background 0.3s ease;
+            color: inherit;
+            transition: transform 0.2s, box-shadow 0.2s;
         }
-        .button:hover { background: #0056b3; }
+        .tile:hover { transform: translateY(-4px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.15); }
+        .tile img {
+            width: 100%;
+            aspect-ratio: 10 / 7;
+            object-fit: cover;
+            object-position: top;
+            background: #e5e7eb;
+            display: block;
+        }
+        .tile .info { padding: 12px 14px 14px; }
+        .tile .name { font-weight: 700; font-size: 15px; }
+        .tile .desc { font-size: 13px; color: #777; margin-top: 4px; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>안녕하세요!<br>jeongwoo.pe.kr에 오신 것을 환영합니다</h1>
+<main>
+    <h1>jeongwoo.pe.kr</h1>
+    <p class="lead">안녕하세요! 도구와 장난감 프로젝트 모음입니다.</p>
 
-        <h2>🛠 도구</h2>
-        <a class="button" href="/tools/exif/">이미지 메타데이터 분석기</a>
-        <a class="button" href="/tools/memorial-photo/">영정사진 짤 생성기</a>
-        <a class="button" href="/tools/text-counter/">글자수 세기 · 맞춤법 검사기</a>
-        <a class="button" href="/tools/age-estimator/">AI 연령대 측정기</a>
+    <h2>🛠 도구</h2>
+    <div class="grid">
+        <a class="tile" href="/tools/exif/">
+            <img src="/assets/shots/tools-exif.png" alt="" loading="lazy">
+            <div class="info"><div class="name">이미지 메타데이터 분석기</div><div class="desc">EXIF·촬영 위치 확인, GPS 제거</div></div>
+        </a>
+        <a class="tile" href="/tools/memorial-photo/">
+            <img src="/assets/shots/tools-memorial-photo.png" alt="" loading="lazy">
+            <div class="info"><div class="name">영정사진 짤 생성기</div><div class="desc">사진을 액자 이미지로 만들기</div></div>
+        </a>
+        <a class="tile" href="/tools/text-counter/">
+            <img src="/assets/shots/tools-text-counter.png" alt="" loading="lazy">
+            <div class="info"><div class="name">글자수 세기 · 맞춤법 검사기</div><div class="desc">글자 수 세기와 맞춤법 검사</div></div>
+        </a>
+        <a class="tile" href="/tools/age-estimator/">
+            <img src="/assets/shots/tools-age-estimator.png" alt="" loading="lazy">
+            <div class="info"><div class="name">AI 연령대 측정기</div><div class="desc">사진으로 나이대 추정</div></div>
+        </a>
     </div>
+
+    <h2>🎈 토이</h2>
+    <div class="grid">
+        <a class="tile" href="/toys/halloween/">
+            <img src="/assets/shots/toys-halloween.png" alt="" loading="lazy">
+            <div class="info"><div class="name">할로윈</div><div class="desc">할로윈 토이 프로젝트</div></div>
+        </a>
+        <a class="tile" href="/toys/click/">
+            <img src="/assets/shots/toys-click.png" alt="" loading="lazy">
+            <div class="info"><div class="name">EPIC 3D SURPRISE</div><div class="desc">클릭하면 벌어지는 일</div></div>
+        </a>
+        <a class="tile" href="/toys/quest-clear/">
+            <img src="/assets/shots/toys-quest-clear.png" alt="" loading="lazy">
+            <div class="info"><div class="name">퀘스트 클리어</div><div class="desc">멘션 5회 미션 클리어 기록</div></div>
+        </a>
+        <a class="tile" href="/toys/sprunki/">
+            <img src="/assets/shots/toys-sprunki.png" alt="" loading="lazy">
+            <div class="info"><div class="name">스프런키드 재민쓰님 버전</div><div class="desc">스프런키 리듬 게임</div></div>
+        </a>
+    </div>
+</main>
 </body>
 </html>

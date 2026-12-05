@@ -1,15 +1,15 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ko">
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>할로윈</title>
-    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
     <style>
         body {
-            background-color: #ffe6f0;
-            font-family: 'Comic Neue', sans-serif;
+            background-color: #f4f6f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
             margin: 0;
         }
 
@@ -22,37 +22,61 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background-color: rgba(0, 0, 0, 0.5);
+            background-color: rgba(15, 23, 42, 0.35);
             z-index: 2;
         }
 
         .overlay-body {
-            background-color: #fff7fa;
-            border-radius: 15px;
-            padding: 20px;
+            background-color: #ffffff;
+            border-radius: 12px;
+            padding: 30px 28px;
+            max-width: 420px;
+            width: calc(100% - 32px);
             text-align: center;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
         }
 
         .overlay-title {
-            font-size: 24px;
-            color: #ff6f91;
-            margin-bottom: 16px;
+            font-size: 20px;
+            font-weight: 700;
+            color: #333;
+            margin: 0 0 12px;
+        }
+
+        .overlay-title:first-child {
+            font-size: 13px;
+            color: #c62828;
+            background: #ffebee;
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            margin-bottom: 14px;
         }
 
         .overlay-button {
-            background-color: #ffb3c1;
+            background-color: #2196F3;
             color: white;
             border: none;
-            padding: 10px 20px;
-            border-radius: 20px;
-            margin: 5px;
+            padding: 10px 22px;
+            border-radius: 6px;
+            margin: 8px 5px 0;
             cursor: pointer;
-            font-size: 16px;
+            font-size: 15px;
+            font-weight: 600;
+            transition: background 0.2s;
         }
 
         .overlay-button:hover {
-            background-color: #ff8c9f;
+            background-color: #1976D2;
+        }
+
+        #decline-button {
+            background-color: #e5e7eb;
+            color: #333;
+        }
+
+        #decline-button:hover {
+            background-color: #d1d5db;
         }
 
         .scare {
@@ -72,9 +96,11 @@
             object-fit: cover;
         }
     </style>
+<link rel="stylesheet" href="/assets/common.css">
 </head>
 
 <body>
+<a class="back-btn" href="/">← 돌아가기</a>
 
     <!-- Overlay de cookies kawaii -->
     <div id="overlay" class="overlay">

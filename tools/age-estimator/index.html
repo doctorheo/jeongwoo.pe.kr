@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI 연령대 측정기</title>
-    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -99,14 +99,14 @@
         .bar { height: 100%; background-color: #78909c; width: 0%; transition: width 0.5s ease; }
         .rank-1 .bar { background-color: #2196F3; }
         .rank-1 .rank-title { color: #1565C0; font-size: 15px; }
-        .error-box { background-color: #ffebee; color: #c62828; padding: 14px; border-radius: 6px; margin-top: 15px; font-size: 14px; }
+        .error-box { background-color: #ffebee; color: #c62828; padding: 14px; border-radius: 6px; margin-top: 15px; font-size: 14px; text-align: left; word-break: break-all; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>📊 AI 연령대 측정기</h1>
-    <div id="modelStatus" class="status-badge">⏳ 얼굴 인식 모델 불러오는 중...</div>
+    <h1>AI 연령대 측정기</h1>
+    <div id="modelStatus" class="status-badge">얼굴 인식 모델 불러오는 중...</div>
 
     <div class="input-group">
         <label for="imageInput">사진 선택</label>
@@ -120,12 +120,12 @@
 
     <button id="analyzeBtn" disabled style="margin-top: 15px;">나이 측정하기</button>
 
-    <div id="loading">🔍 얼굴 특징 분석 중...</div>
+    <div id="loading">얼굴 특징 분석 중...</div>
     <div id="result"></div>
 </div>
 
 <script>
-    const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
     const modelStatus = document.getElementById('modelStatus');
     const imageInput = document.getElementById('imageInput');
     const preview = document.getElementById('preview');
@@ -139,18 +139,22 @@
 
     window.addEventListener('DOMContentLoaded', async () => {
         try {
+            if (typeof faceapi === 'undefined') {
+                throw new Error('face-api.js 스크립트를 불러오지 못했어.');
+            }
             await Promise.all([
                 faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
                 faceapi.nets.ageGenderNet.loadFromUri(MODEL_URL)
             ]);
             modelsLoaded = true;
-            modelStatus.textContent = '✅ 무료 로컬 AI 모델 준비 완료';
+            modelStatus.textContent = '무료 로컬 AI 모델 준비 완료';
             modelStatus.classList.add('ready');
             imageInput.disabled = false;
         } catch (err) {
-            modelStatus.textContent = '❌ 모델 로드 실패 (인터넷 연결 확인 필요)';
+            modelStatus.textContent = '모델 로드 실패';
             modelStatus.style.backgroundColor = '#ffebee';
             modelStatus.style.color = '#c62828';
+            resultDiv.innerHTML = `<div class="error-box"><strong>오류 상세:</strong> ${err.message}</div>`;
             console.error(err);
         }
     });
@@ -191,11 +195,9 @@
                 throw new Error('사진에서 얼굴을 찾지 못했어. 정면이 잘 보이는 다른 사진으로 시도해 봐!');
             }
 
-            // 가장 크게 잡힌 얼굴 기준으로 분석
             detections.sort((a, b) => (b.detection.box.width * b.detection.box.height) - (a.detection.box.width * a.detection.box.height));
             const target = detections[0];
 
-            // 얼굴 박스 그리기
             const displaySize = { width: preview.clientWidth, height: preview.clientHeight };
             faceapi.matchDimensions(overlay, displaySize);
             const resized = faceapi.resizeResults(target, displaySize);
@@ -206,12 +208,11 @@
             });
             drawBox.draw(overlay);
 
-            // 추정 나이를 연령대별 확률(%)로 변환
             const rankings = calculateAgeDistribution(target.age);
             renderResult(rankings, target.age);
 
         } catch (error) {
-            resultDiv.innerHTML = `<div class="error-box">⚠️ ${error.message}</div>`;
+            resultDiv.innerHTML = `<div class="error-box">${error.message}</div>`;
         } finally {
             loading.style.display = 'none';
             analyzeBtn.disabled = false;
@@ -227,7 +228,6 @@
             { label: '50대 이상', center: 58.0, sigma: 9.0 }
         ];
 
-        // 가우시안 분포 기반 가중치 계산
         let weights = groups.map(g => {
             const diff = estimatedAge - g.center;
             const score = Math.exp(-(diff * diff) / (2 * g.sigma * g.sigma));
@@ -236,7 +236,6 @@
 
         const totalWeight = weights.reduce((sum, item) => sum + item.raw, 0);
 
-        // 반올림 후 합계 100% 보정
         let results = weights.map(item => ({
             age_group: item.age_group,
             probability: Math.round((item.raw / totalWeight) * 100)
@@ -261,7 +260,7 @@
             <div class="summary-box">
                 추정 나이: <strong>약 ${rawAge.toFixed(1)}세</strong> (가장 가까운 구간: <strong>${data[0].age_group}</strong>)
             </div>
-            <h3>🔍 연령대 확률 순위</h3>
+            <h3>연령대 확률 순위</h3>
         `;
 
         data.forEach(item => {

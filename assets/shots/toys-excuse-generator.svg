@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+  <rect width="400" height="280" fill="#fef3c7"/>
+  <rect x="44" y="42" width="312" height="172" rx="22" fill="#fff" stroke="#f59e0b" stroke-width="3"/>
+  <polygon points="106,214 146,214 96,248" fill="#fff" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="102" y="206" width="46" height="12" fill="#fff"/>
+  <text x="200" y="108" text-anchor="middle" font-family="Segoe UI, Malgun Gothic, sans-serif" font-size="22" font-weight="800" fill="#1e293b">"집 거실에 시공간 왜곡이</text>
+  <text x="200" y="142" text-anchor="middle" font-family="Segoe UI, Malgun Gothic, sans-serif" font-size="22" font-weight="800" fill="#1e293b">생겨서 늦었습니다..."</text>
+  <rect x="92" y="168" width="216" height="12" rx="6" fill="#e2e8f0"/>
+  <rect x="92" y="168" width="34" height="12" rx="6" fill="#ef4444"/>
+  <text x="322" y="179" font-family="Segoe UI, sans-serif" font-size="13" font-weight="800" fill="#ef4444">7%</text>
+</svg>

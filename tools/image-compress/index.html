@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>이미지 압축 · 포맷 변환기</title>
+<link rel="stylesheet" href="/assets/common.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 16px 48px;
+    min-height: 100vh;
+  }
+  h1 { margin-bottom: 6px; text-align: center; }
+  .sub { color: #666; font-size: 14px; margin-bottom: 20px; text-align: center; }
+  .panel {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    padding: 20px;
+    width: 100%;
+    max-width: 780px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .dropzone {
+    border: 2px dashed #cbd5e1;
+    border-radius: 10px;
+    padding: 32px 20px;
+    text-align: center;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: #f8fafc;
+  }
+  .dropzone:hover, .dropzone.over { border-color: #2196F3; background: #eff6ff; }
+  .dropzone strong { color: #2196F3; }
+  input[type="file"] { display: none; }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    align-items: end;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #444;
+  }
+  select, input[type="number"] {
+    padding: 8px 10px;
+    border: 1px solid #d5d9e0;
+    border-radius: 8px;
+    font-size: 14px;
+    background: #fff;
+  }
+  input[type="range"] { width: 100%; cursor: pointer; }
+  .actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .btn {
+    border: none;
+    background: #2196F3;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn:hover:not(:disabled) { background: #1976D2; }
+  .btn.secondary { background: #e2e8f0; color: #334155; }
+  .btn.secondary:hover:not(:disabled) { background: #cbd5e1; }
+  .btn.green { background: #16a34a; }
+  .btn.green:hover:not(:disabled) { background: #15803d; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .list {
+    width: 100%;
+    max-width: 780px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .item {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+    padding: 14px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .thumb {
+    width: 74px;
+    height: 74px;
+    object-fit: cover;
+    border-radius: 8px;
+    background: #f1f5f9;
+    flex-shrink: 0;
+  }
+  .meta { flex: 1; min-width: 180px; }
+  .fname { font-weight: 700; font-size: 14px; word-break: break-all; margin-bottom: 4px; }
+  .stats { font-size: 13px; color: #64748b; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+  }
+  .badge.larger { background: #fee2e2; color: #b91c1c; }
+  .summary {
+    width: 100%;
+    max-width: 780px;
+    text-align: center;
+    font-size: 14px;
+    color: #334155;
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body class="tool">
+<a class="back-btn" href="/">← 돌아가기</a>
+
+<h1>이미지 압축 · 포맷 변환기</h1>
+<p class="sub">JPG · PNG · WebP 변환과 용량 줄이기를 브라우저에서 안전하게 한 번에 처리하세요.</p>
+
+<div class="panel">
+  <div class="dropzone" id="dropzone">
+    <strong>이미지 파일 선택</strong> 또는 여러 장을 여기에 끌어다 놓으세요<br>
+    <span style="font-size:12px;color:#94a3b8;display:inline-block;margin-top:6px;">서버로 전송되지 않으며, 원본은 그대로 유지됩니다.</span>
+  </div>
+  <input type="file" id="file-input" accept="image/*" multiple>
+
+  <div class="controls">
+    <label class="field">
+      <span>출력 포맷</span>
+      <select id="format">
+        <option value="image/webp">WebP (용량 최소화 추천)</option>
+        <option value="image/jpeg">JPEG (.jpg)</option>
+        <option value="image/png">PNG (무손실)</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>품질: <span id="quality-val">82%</span></span>
+      <input type="range" id="quality" min="10" max="100" value="82">
+    </label>
+
+    <label class="field">
+      <span>최대 가로 너비 (px, 0=원본)</span>
+      <input type="number" id="max-width" min="0" max="8000" step="100" value="0" placeholder="0 = 유지">
+    </label>
+  </div>
+
+  <div class="actions">
+    <button class="btn secondary" id="clear-btn" disabled>목록 비우기</button>
+    <button class="btn green" id="download-all-btn" disabled>모두 저장하기</button>
+  </div>
+</div>
+
+<div class="summary" id="summary"></div>
+<div class="list" id="list"></div>
+
+<script>
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('file-input');
+  const formatSel = document.getElementById('format');
+  const qualityInput = document.getElementById('quality');
+  const qualityVal = document.getElementById('quality-val');
+  const maxWidthInput = document.getElementById('max-width');
+  const clearBtn = document.getElementById('clear-btn');
+  const downloadAllBtn = document.getElementById('download-all-btn');
+  const listEl = document.getElementById('list');
+  const summaryEl = document.getElementById('summary');
+
+  let items = []; // { file, img, origUrl, outBlob, outUrl, outW, outH }
+
+  function fmtBytes(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function extForMime(mime) {
+    if (mime === 'image/webp') return 'webp';
+    if (mime === 'image/jpeg') return 'jpg';
+    return 'png';
+  }
+
+  function baseName(name) {
+    const idx = name.lastIndexOf('.');
+    return idx > 0 ? name.slice(0, idx) : name;
+  }
+
+  async function compressOne(entry) {
+    const mime = formatSel.value;
+    const q = parseInt(qualityInput.value, 10) / 100;
+    const maxW = parseInt(maxWidthInput.value, 10) || 0;
+
+    let w = entry.img.naturalWidth;
+    let h = entry.img.naturalHeight;
+    if (maxW > 0 && w > maxW) {
+      h = Math.round(h * (maxW / w));
+      w = maxW;
+    }
+
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d');
+    if (mime === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.drawImage(entry.img, 0, 0, w, h);
+
+    const blob = await new Promise(res => c.toBlob(res, mime, q));
+    if (entry.outUrl) URL.revokeObjectURL(entry.outUrl);
+    entry.outBlob = blob;
+    entry.outUrl = URL.createObjectURL(blob);
+    entry.outW = w;
+    entry.outH = h;
+  }
+
+  async function reprocessAll() {
+    for (const entry of items) {
+      await compressOne(entry);
+    }
+    renderList();
+  }
+
+  function renderList() {
+    listEl.innerHTML = '';
+    clearBtn.disabled = items.length === 0;
+    downloadAllBtn.disabled = items.length === 0;
+
+    if (items.length === 0) {
+      summaryEl.textContent = '';
+      return;
+    }
+
+    const totalOrig = items.reduce((s, x) => s + x.file.size, 0);
+    const totalOut = items.reduce((s, x) => s + x.outBlob.size, 0);
+    const totalPct = Math.round((1 - totalOut / totalOrig) * 100);
+    summaryEl.textContent = `총 ${items.length}장: ${fmtBytes(totalOrig)} → ${fmtBytes(totalOut)} (${totalPct >= 0 ? '-' + totalPct : '+' + Math.abs(totalPct)}%)`;
+
+    const ext = extForMime(formatSel.value);
+    items.forEach(entry => {
+      const pct = Math.round((1 - entry.outBlob.size / entry.file.size) * 100);
+      const outName = `${baseName(entry.file.name)}.${ext}`;
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = `
+        <img class="thumb" src="${entry.outUrl}" alt="">
+        <div class="meta">
+          <div class="fname">${outName}</div>
+          <div class="stats">
+            <span>${entry.outW} × ${entry.outH}</span>
+            <span>·</span>
+            <span>${fmtBytes(entry.file.size)} → <strong>${fmtBytes(entry.outBlob.size)}</strong></span>
+            <span class="badge ${pct < 0 ? 'larger' : ''}">${pct >= 0 ? '-' + pct + '%' : '+' + Math.abs(pct) + '%'}</span>
+          </div>
+        </div>
+        <button class="btn">저장</button>
+      `;
+      div.querySelector('button').addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.href = entry.outUrl;
+        a.download = outName;
+        a.click();
+      });
+      listEl.appendChild(div);
+    });
+  }
+
+  async function addFiles(fileList) {
+    const files = [...fileList].filter(f => f.type.startsWith('image/'));
+    for (const file of files) {
+      const origUrl = URL.createObjectURL(file);
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = origUrl;
+      });
+      const entry = { file, img, origUrl, outBlob: null, outUrl: null, outW: 0, outH: 0 };
+      await compressOne(entry);
+      items.push(entry);
+    }
+    renderList();
+  }
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => { addFiles(e.target.files); fileInput.value = ''; });
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('over'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('over');
+    addFiles(e.dataTransfer.files);
+  });
+
+  qualityInput.addEventListener('input', () => {
+    qualityVal.textContent = qualityInput.value + '%';
+    reprocessAll();
+  });
+  formatSel.addEventListener('change', () => {
+    qualityInput.disabled = formatSel.value === 'image/png';
+    reprocessAll();
+  });
+  maxWidthInput.addEventListener('change', reprocessAll);
+
+  clearBtn.addEventListener('click', () => {
+    items.forEach(x => { URL.revokeObjectURL(x.origUrl); if (x.outUrl) URL.revokeObjectURL(x.outUrl); });
+    items = [];
+    renderList();
+  });
+
+  downloadAllBtn.addEventListener('click', () => {
+    const ext = extForMime(formatSel.value);
+    items.forEach((entry, idx) => {
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = entry.outUrl;
+        a.download = `${baseName(entry.file.name)}.${ext}`;
+        a.click();
+      }, idx * 140);
+    });
+  });
+</script>
+</body>
+</html>

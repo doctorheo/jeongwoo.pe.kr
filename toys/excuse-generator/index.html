@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>쓸데없이 진지한 핑계 생성기</title>
+<link rel="stylesheet" href="/assets/common.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 16px 48px;
+    min-height: 100vh;
+  }
+  h1 { margin-bottom: 6px; text-align: center; }
+  .sub { color: #666; font-size: 14px; margin-bottom: 20px; text-align: center; }
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    padding: 22px;
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    border: 1px solid #d5d9e0;
+    background: #f8fafc;
+    color: #334155;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .slider-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+  input[type="range"] { width: 100%; cursor: pointer; }
+  .output-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 20px;
+    min-height: 130px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .excuse-text {
+    font-size: 17px;
+    line-height: 1.65;
+    color: #0f172a;
+    font-weight: 600;
+  }
+  .meter-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 700;
+  }
+  .meter {
+    flex: 1;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .meter-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    transition: width 0.35s ease, background 0.35s ease;
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    flex: 1;
+    border: none;
+    background: #2563eb;
+    color: #fff;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn:hover { background: #1d4ed8; }
+  .btn.copy { flex: 0 0 auto; background: #e2e8f0; color: #1e293b; }
+  .btn.copy:hover { background: #cbd5e1; }
+</style>
+</head>
+<body class="tool">
+<a class="back-btn" href="/">← 돌아가기</a>
+
+<h1>🎭 쓸데없이 진지한 핑계 생성기</h1>
+<p class="sub">현실적인 변명부터 우주적 재난까지, 상황에 딱 맞는 핑계를 조합해 드립니다.</p>
+
+<div class="card">
+  <div>
+    <div style="font-size:13px;font-weight:700;color:#475569;margin-bottom:8px;">상황 선택</div>
+    <div class="chips" id="situations">
+      <button class="chip active" data-sit="late">⏰ 지각</button>
+      <button class="chip" data-sit="reply">💬 답장 늦음</button>
+      <button class="chip" data-sit="cancel">🏃 약속 취소</button>
+      <button class="chip" data-sit="homework">📚 과제·업무 미완성</button>
+    </div>
+  </div>
+
+  <div class="slider-row">
+    <div>황당함 레벨: <span id="level-name">적당히 뻔뻔함 (Lv.2)</span></div>
+    <input type="range" id="level" min="1" max="3" value="2">
+    <div class="slider-labels">
+      <span>Lv.1 현실적</span>
+      <span>Lv.2 애매하게 그럴듯</span>
+      <span>Lv.3 우주적 스케일</span>
+    </div>
+  </div>
+
+  <div class="output-box">
+    <div class="excuse-text" id="excuse-text">버튼을 눌러 완벽한(?) 핑계를 생성하세요.</div>
+    <div class="meter-wrap">
+      <span>설득력</span>
+      <div class="meter"><div class="meter-fill" id="meter-fill"></div></div>
+      <span id="meter-score">0%</span>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="gen-btn">🎲 새로운 핑계 뽑기</button>
+    <button class="btn copy" id="copy-btn">📋 복사</button>
+  </div>
+</div>
+
+<script>
+  const levelInput = document.getElementById('level');
+  const levelName = document.getElementById('level-name');
+  const excuseText = document.getElementById('excuse-text');
+  const meterFill = document.getElementById('meter-fill');
+  const meterScore = document.getElementById('meter-score');
+  const genBtn = document.getElementById('gen-btn');
+  const copyBtn = document.getElementById('copy-btn');
+
+  let situation = 'late';
+
+  const LEVEL_LABELS = {
+    1: '그나마 현실적 (Lv.1)',
+    2: '애매하게 그럴듯함 (Lv.2)',
+    3: '우주적 스케일 (Lv.3)'
+  };
+
+  const OPENERS = {
+    late: ['죄송합니다, 조금 늦을 것 같습니다.', '정말 급히 가고 있는데', '믿기 어렵겠지만'],
+    reply: ['답장이 너무 늦어서 죄송합니다!', '방금 겨우 메시지 확인했습니다.', '사실 진작 답장하려 했는데'],
+    cancel: ['오늘 약속 정말 죄송한데 미뤄야 할 것 같아요.', '갑작스러워서 미안한데 오늘 못 갈 것 같아.', '진짜 가고 싶었는데'],
+    homework: ['제출이 조금 늦어질 것 같습니다.', '분명 다 해뒀는데', '정말 최선을 다했지만']
+  };
+
+  const REASONS = {
+    1: [
+      '집 앞에서 엘리베이터가 점검 중이라 계단으로 내려오다 신발끈이 끊어졌습니다.',
+      '갑자기 와이파이와 데이터가 동시에 먹통이 돼서 재부팅을 세 번이나 했습니다.',
+      '버스 정류장에서 앞 버스를 눈앞에서 놓쳤는데 다음 차가 22분 뒤입니다.',
+      '알람을 분명 맞춰뒀는데 무음 모드로 바뀌어 있었는지 소리가 안 났습니다.',
+      '급한 택배가 지금 막 도착해서 경비실에 맡기고 오는 길입니다.'
+    ],
+    2: [
+      '동네 길고양이가 제 신발 위에 앉아서 15분째 비켜주질 않고 있습니다.',
+      '현관문 도어락이 갑자기 삐져서 비밀번호를 4번이나 거부했습니다.',
+      '방금 전 비둘기 한 마리가 눈을 똑바로 쳐다보며 앞을 가로막아 대치 중이었습니다.',
+      '스마트폰이 갑자기 "지금 업데이트 안 하면 후회할걸?"이라며 20분째 재시작 중입니다.',
+      '나가기 직전 양말 짝이 안 맞아서 온 집안을 수색하다가 철학적 깨달음을 얻었습니다.'
+    ],
+    3: [
+      '방금 저희 집 거실에 미세한 시공간 왜곡이 발생해 17분 정도 미래로 밀려났습니다.',
+      '인공위성 궤도 미세 조정 때문에 제 알람 시계의 중력 시간이 느리게 흘렀습니다.',
+      '외계 문명이 와이파이 공유기를 통해 첫 교신을 시도해서 응답하느라 늦었습니다.',
+      '평행우주의 제가 실수로 일정을 내일로 옮겨버리는 바람에 지금 복구 중입니다.',
+      '지구 자전 속도가 오늘따라 0.0002초 빨라져서 제 생체 리듬이 완전히 무너졌습니다.'
+    ]
+  };
+
+  const CLOSERS = {
+    1: ['최대한 빨리 해결하고 바로 연락드리겠습니다!', '정말 죄송합니다, 바로 뛰어갈게요!'],
+    2: ['사진이라도 찍어둘 걸 그랬네요... 곧 도착합니다!', '저도 어이가 없지만 진짜입니다.'],
+    3: ['과학적으로 증명되면 논문으로 보내드리겠습니다.', '인류의 안전을 위한 불가피한 지연이었음을 양해 바랍니다.']
+  };
+
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function generate() {
+    const lv = parseInt(levelInput.value, 10);
+    const text = `${pick(OPENERS[situation])} ${pick(REASONS[lv])} ${pick(CLOSERS[lv])}`;
+    excuseText.textContent = text;
+
+    const score = lv === 1
+      ? Math.floor(68 + Math.random() * 26)
+      : lv === 2
+        ? Math.floor(28 + Math.random() * 34)
+        : Math.floor(1 + Math.random() * 14);
+
+    meterFill.style.width = score + '%';
+    meterFill.style.background = score >= 60 ? '#16a34a' : score >= 30 ? '#f59e0b' : '#ef4444';
+    meterScore.textContent = score + '%';
+  }
+
+  document.querySelectorAll('[data-sit]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-sit]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      situation = btn.dataset.sit;
+      generate();
+    });
+  });
+
+  levelInput.addEventListener('input', () => {
+    levelName.textContent = LEVEL_LABELS[levelInput.value];
+    generate();
+  });
+
+  genBtn.addEventListener('click', generate);
+
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(excuseText.textContent);
+      copyBtn.textContent = '✅ 복사됨!';
+      setTimeout(() => copyBtn.textContent = '📋 복사', 1400);
+    } catch (_) {}
+  });
+
+  generate();
+</script>
+</body>
+</html>

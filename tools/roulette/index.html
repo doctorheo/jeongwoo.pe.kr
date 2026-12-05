@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>랜덤 추첨기 (룰렛 · 팀 나누기 · 주사위)</title>
+<link rel="stylesheet" href="/assets/common.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 16px 48px;
+    min-height: 100vh;
+  }
+  h1 { margin-bottom: 6px; text-align: center; }
+  .sub { color: #666; font-size: 14px; margin-bottom: 18px; text-align: center; }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+    background: #e2e8f0;
+    padding: 5px;
+    border-radius: 10px;
+  }
+  .tab {
+    border: none;
+    background: transparent;
+    padding: 8px 18px;
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab.active { background: #fff; color: #111; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    padding: 22px;
+    width: 100%;
+    max-width: 760px;
+    display: none;
+  }
+  .card.active { display: block; }
+  .wheel-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    align-items: center;
+    justify-content: center;
+  }
+  .wheel-wrap {
+    position: relative;
+    width: 320px;
+    height: 320px;
+    flex-shrink: 0;
+  }
+  .pointer {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 26px solid #ef4444;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.25));
+    z-index: 2;
+  }
+  canvas#wheel { width: 320px; height: 320px; display: block; }
+  .wheel-side { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 12px; }
+  textarea {
+    width: 100%;
+    min-height: 150px;
+    padding: 10px 12px;
+    border: 1px solid #d5d9e0;
+    border-radius: 8px;
+    font-size: 14px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid #d5d9e0;
+    background: #f8fafc;
+    color: #334155;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip:hover { background: #e2e8f0; }
+  .btn {
+    border: none;
+    background: #2196F3;
+    color: #fff;
+    padding: 12px 18px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn:hover:not(:disabled) { background: #1976D2; }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .result-banner {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 20px;
+    font-weight: 800;
+    min-height: 32px;
+    color: #16a34a;
+  }
+  .teams-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .team-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .team-box h3 { font-size: 14px; color: #2196F3; margin-bottom: 8px; }
+  .team-box ul { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .luck-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 18px;
+  }
+  .luck-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .big-icon {
+    font-size: 64px;
+    line-height: 1;
+    transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  }
+  .spin-pop { transform: rotate(360deg) scale(1.2); }
+</style>
+</head>
+<body class="tool">
+<a class="back-btn" href="/">← 돌아가기</a>
+
+<h1>랜덤 추첨기</h1>
+<p class="sub">점심 메뉴부터 팀 편성, 동전 던지기까지 고민을 1초 만에 해결하세요.</p>
+
+<div class="tabs">
+  <button class="tab active" data-tab="wheel">🎡 돌림판 룰렛</button>
+  <button class="tab" data-tab="team">👥 팀 나누기</button>
+  <button class="tab" data-tab="luck">🎲 동전 · 주사위</button>
+</div>
+
+<!-- 1. 룰렛 -->
+<div class="card active" id="tab-wheel">
+  <div class="wheel-layout">
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <canvas id="wheel" width="640" height="640"></canvas>
+    </div>
+    <div class="wheel-side">
+      <div class="presets">
+        <button class="chip" data-preset="lunch">🍽 점심 메뉴</button>
+        <button class="chip" data-preset="yesno">👍 할까 말까</button>
+        <button class="chip" data-preset="coffee">☕ 커피 내기</button>
+      </div>
+      <textarea id="wheel-items" placeholder="한 줄에 하나씩 항목을 입력하세요">김치찌개
+돈까스
+제육볶음
+초밥
+국밥
+파스타</textarea>
+      <button class="btn" id="spin-btn">룰렛 돌리기!</button>
+    </div>
+  </div>
+  <div class="result-banner" id="wheel-result"></div>
+</div>
+
+<!-- 2. 팀 나누기 -->
+<div class="card" id="tab-team">
+  <div style="display:flex;flex-direction:column;gap:12px;">
+    <label style="font-size:13px;font-weight:700;color:#555;">참가자 이름 (줄바꿈 또는 쉼표로 구분)</label>
+    <textarea id="team-names" style="min-height:110px;">철수, 영희, 민수, 지수, 현우, 수빈, 도윤, 서연</textarea>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <label style="font-size:14px;font-weight:700;">팀 개수:
+        <input type="number" id="team-count" min="2" max="12" value="2" style="width:68px;padding:7px;border:1px solid #d5d9e0;border-radius:6px;margin-left:6px;">
+      </label>
+      <button class="btn" id="shuffle-team-btn">무작위 팀 배정</button>
+    </div>
+  </div>
+  <div class="teams-grid" id="teams-output"></div>
+</div>
+
+<!-- 3. 동전 · 주사위 -->
+<div class="card" id="tab-luck">
+  <div class="luck-row">
+    <div class="luck-box">
+      <h3>동전 던지기</h3>
+      <div class="big-icon" id="coin-icon">🪙</div>
+      <div id="coin-text" style="font-weight:700;font-size:16px;min-height:24px;">눌러서 던지기</div>
+      <button class="btn" id="coin-btn">동전 던지기</button>
+    </div>
+    <div class="luck-box">
+      <h3>주사위 굴리기</h3>
+      <div class="big-icon" id="dice-icon">🎲</div>
+      <div id="dice-text" style="font-weight:700;font-size:16px;min-height:24px;">눌러서 굴리기</div>
+      <button class="btn" id="dice-btn">주사위 굴리기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 탭 전환
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.card').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  // 간단한 클릭음 (Web Audio API)
+  let audioCtx = null;
+  function beep(freq = 680, dur = 0.03, vol = 0.06) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  // 룰렛
+  const wheelCanvas = document.getElementById('wheel');
+  const wctx = wheelCanvas.getContext('2d');
+  const wheelTextarea = document.getElementById('wheel-items');
+  const spinBtn = document.getElementById('spin-btn');
+  const wheelResult = document.getElementById('wheel-result');
+  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
+  const PRESETS = {
+    lunch: '김치찌개\n돈까스\n제육볶음\n초밥\n국밥\n파스타\n햄버거\n쌀국수',
+    yesno: '무조건 한다!\n하지 마라\n내일 다시 생각\n지금 당장 해!',
+    coffee: '나\n옆 사람\n막내\n팀장님\n더치페이'
+  };
+
+  let angle = 0;
+  let spinning = false;
+
+  function getItems() {
+    return wheelTextarea.value.split('\n').map(s => s.trim()).filter(Boolean);
+  }
+
+  function drawWheel() {
+    const items = getItems();
+    const cx = 320, cy = 320, r = 300;
+    wctx.clearRect(0, 0, 640, 640);
+    if (items.length === 0) return;
+
+    const slice = (Math.PI * 2) / items.length;
+    items.forEach((label, i) => {
+      const start = angle + i * slice;
+      const end = start + slice;
+      wctx.beginPath();
+      wctx.moveTo(cx, cy);
+      wctx.arc(cx, cy, r, start, end);
+      wctx.closePath();
+      wctx.fillStyle = COLORS[i % COLORS.length];
+      wctx.fill();
+      wctx.lineWidth = 4;
+      wctx.strokeStyle = '#fff';
+      wctx.stroke();
+
+      wctx.save();
+      wctx.translate(cx, cy);
+      wctx.rotate(start + slice / 2);
+      wctx.textAlign = 'right';
+      wctx.fillStyle = '#fff';
+      wctx.font = `bold ${items.length > 10 ? 22 : 28}px "Segoe UI", sans-serif`;
+      const text = label.length > 9 ? label.slice(0, 9) + '…' : label;
+      wctx.fillText(text, r - 28, 10);
+      wctx.restore();
+    });
+
+    // 중앙 원
+    wctx.beginPath();
+    wctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    wctx.fillStyle = '#fff';
+    wctx.fill();
+    wctx.lineWidth = 5;
+    wctx.strokeStyle = '#334155';
+    wctx.stroke();
+  }
+
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      wheelTextarea.value = PRESETS[btn.dataset.preset];
+      drawWheel();
+    });
+  });
+  wheelTextarea.addEventListener('input', drawWheel);
+
+  spinBtn.addEventListener('click', () => {
+    const items = getItems();
+    if (spinning || items.length < 2) return;
+    spinning = true;
+    spinBtn.disabled = true;
+    wheelResult.textContent = '돌아가는 중...';
+
+    const startAngle = angle;
+    const extraSpins = (Math.PI * 2) * (6 + Math.random() * 4);
+    const duration = 3800;
+    const t0 = performance.now();
+    let lastIndex = -1;
+
+    function tick(now) {
+      const p = Math.min(1, (now - t0) / duration);
+      const ease = 1 - Math.pow(1 - p, 4);
+      angle = startAngle + extraSpins * ease;
+      drawWheel();
+
+      const slice = (Math.PI * 2) / items.length;
+      const pointerAngle = (Math.PI * 1.5 - angle) % (Math.PI * 2);
+      const norm = (pointerAngle + Math.PI * 2) % (Math.PI * 2);
+      const idx = Math.floor(norm / slice);
+      if (idx !== lastIndex) {
+        lastIndex = idx;
+        beep(540 + (idx % 4) * 70, 0.025, 0.05);
+      }
+
+      if (p < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        spinning = false;
+        spinBtn.disabled = false;
+        wheelResult.textContent = `🎉 당첨: ${items[idx]}!`;
+        beep(880, 0.14, 0.09);
+      }
+    }
+    requestAnimationFrame(tick);
+  });
+
+  drawWheel();
+
+  // 팀 나누기
+  document.getElementById('shuffle-team-btn').addEventListener('click', () => {
+    const names = document.getElementById('team-names').value
+      .split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+    const count = Math.max(2, Math.min(12, parseInt(document.getElementById('team-count').value, 10) || 2));
+    if (names.length < 2) return;
+
+    for (let i = names.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [names[i], names[j]] = [names[j], names[i]];
+    }
+
+    const teams = Array.from({ length: count }, () => []);
+    names.forEach((n, i) => teams[i % count].push(n));
+
+    const out = document.getElementById('teams-output');
+    out.innerHTML = teams.map((members, i) => `
+      <div class="team-box">
+        <h3>${i + 1}팀 (${members.length}명)</h3>
+        <ul>${members.map(m => `<li>• ${m}</li>`).join('')}</ul>
+      </div>
+    `).join('');
+    beep(740, 0.08, 0.06);
+  });
+
+  // 동전 & 주사위
+  const coinIcon = document.getElementById('coin-icon');
+  const coinText = document.getElementById('coin-text');
+  document.getElementById('coin-btn').addEventListener('click', () => {
+    coinIcon.classList.remove('spin-pop');
+    void coinIcon.offsetWidth;
+    coinIcon.classList.add('spin-pop');
+    const heads = Math.random() < 0.5;
+    coinIcon.textContent = heads ? '🌕' : '🌑';
+    coinText.textContent = heads ? '앞면 (Heads)' : '뒷면 (Tails)';
+    beep(heads ? 820 : 520, 0.08, 0.07);
+  });
+
+  const DICE = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  const diceIcon = document.getElementById('dice-icon');
+  const diceText = document.getElementById('dice-text');
+  document.getElementById('dice-btn').addEventListener('click', () => {
+    diceIcon.classList.remove('spin-pop');
+    void diceIcon.offsetWidth;
+    diceIcon.classList.add('spin-pop');
+    const n = Math.floor(Math.random() * 6);
+    diceIcon.textContent = DICE[n];
+    diceText.textContent = `결과: ${n + 1}`;
+    beep(450 + n * 70, 0.07, 0.07);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280">
+  <rect width="400" height="280" fill="#f1f5f9"/>
+  <rect x="44" y="34" width="312" height="212" rx="16" fill="#fff" stroke="#e2e8f0" stroke-width="2"/>
+  <rect x="74" y="64" width="120" height="152" rx="10" fill="#bae6fd"/>
+  <circle cx="134" cy="116" r="28" fill="#0284c7"/>
+  <path d="M90 198 C94 162 174 162 178 198 Z" fill="#0284c7"/>
+  <g transform="translate(206 64)">
+    <rect width="120" height="152" rx="10" fill="#e2e8f0"/>
+    <rect x="24" y="24" width="24" height="24" fill="#94a3b8"/>
+    <rect x="48" y="24" width="24" height="24" fill="#64748b"/>
+    <rect x="72" y="24" width="24" height="24" fill="#94a3b8"/>
+    <rect x="24" y="48" width="24" height="24" fill="#475569"/>
+    <rect x="48" y="48" width="24" height="24" fill="#334155"/>
+    <rect x="72" y="48" width="24" height="24" fill="#64748b"/>
+    <rect x="24" y="72" width="24" height="24" fill="#94a3b8"/>
+    <rect x="48" y="72" width="24" height="24" fill="#64748b"/>
+    <rect x="72" y="72" width="24" height="24" fill="#475569"/>
+    <rect x="24" y="108" width="72" height="24" rx="4" fill="#0f172a"/>
+  </g>
+</svg>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>영정사진 짤 생성기</title>
+<title>영정사진 생성기</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -63,6 +63,7 @@
   .options-row {
     display: flex;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 10px;
   }
   .checkbox-group {
@@ -120,7 +121,7 @@
 <body class="tool">
 <a class="back-btn" href="/">← 돌아가기</a>
 
-  <h1>영정사진 짤 생성기</h1>
+  <h1>영정사진 생성기</h1>
 
   <div class="controls">
     <div class="control-group">
@@ -137,6 +138,10 @@
     </div>
 
     <div class="options-row">
+      <label class="checkbox-group">
+        <input type="checkbox" id="grayscale-toggle" checked>
+        <span>흑백 효과</span>
+      </label>
       <label class="checkbox-group">
         <input type="checkbox" id="glass-toggle" checked>
         <span>액자 유리 반사광</span>
@@ -160,6 +165,7 @@
   const uploadInput = document.getElementById('upload');
   const zoomSlider = document.getElementById('zoom');
   const zoomVal = document.getElementById('zoom-val');
+  const grayscaleToggle = document.getElementById('grayscale-toggle');
   const glassToggle = document.getElementById('glass-toggle');
   const matToggle = document.getElementById('mat-toggle');
   const downloadBtn = document.getElementById('download');
@@ -424,7 +430,9 @@
     if (isImgLoaded) {
       ctx.save();
       // 영정사진 특유의 차분한 흑백 + 은은한 인물 톤
-      ctx.filter = 'grayscale(100%) contrast(112%) brightness(97%)';
+      if (grayscaleToggle.checked) {
+        ctx.filter = 'grayscale(100%) contrast(112%) brightness(97%)';
+      }
       const drawW = img.width * scale;
       const drawH = img.height * scale;
       ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
@@ -544,6 +552,7 @@
     render();
   });
 
+  grayscaleToggle.addEventListener('change', render);
   glassToggle.addEventListener('change', render);
   matToggle.addEventListener('change', render);
 

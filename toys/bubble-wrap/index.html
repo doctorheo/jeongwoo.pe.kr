@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>무한 뽁뽁이</title>
+<link rel="stylesheet" href="/assets/common.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+    background: linear-gradient(180deg, #e0f2fe 0%, #f1f5f9 100%);
+    color: #1e293b;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 16px 40px;
+    user-select: none;
+  }
+  h1 { font-size: 26px; margin-bottom: 6px; }
+  .sub { font-size: 14px; color: #64748b; margin-bottom: 18px; text-align: center; }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .stat {
+    background: #fff;
+    padding: 8px 14px;
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .btn {
+    border: none;
+    background: #0284c7;
+    color: #fff;
+    padding: 9px 15px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(2,132,199,0.25);
+  }
+  .btn:hover { background: #0369a1; }
+  .btn.alt { background: #fff; color: #334155; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
+  .sheet {
+    background: rgba(255, 255, 255, 0.72);
+    border: 2px solid rgba(255, 255, 255, 0.95);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 10px;
+    width: 100%;
+    max-width: 520px;
+    touch-action: none;
+  }
+  .bubble {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.95) 0%, rgba(186,230,253,0.75) 45%, rgba(125,211,252,0.85) 100%);
+    box-shadow: inset -3px -4px 8px rgba(2,132,199,0.22), inset 2px 2px 6px rgba(255,255,255,0.9), 0 4px 8px rgba(15,23,42,0.12);
+    cursor: pointer;
+    transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    position: relative;
+  }
+  .bubble:hover:not(.popped) { transform: scale(1.06); }
+  .bubble.gold:not(.popped) {
+    background: radial-gradient(circle at 32% 28%, #fef9c3 0%, #fde047 50%, #eab308 100%);
+    box-shadow: inset -3px -4px 8px rgba(161,98,7,0.3), 0 0 12px rgba(250,204,21,0.55);
+  }
+  .bubble.popped {
+    transform: scale(0.84);
+    background: radial-gradient(circle at 50% 50%, rgba(226,232,240,0.45), rgba(203,213,225,0.75));
+    box-shadow: inset 2px 2px 6px rgba(100,116,139,0.25);
+    cursor: default;
+  }
+  .bubble.popped::after {
+    content: '';
+    position: absolute;
+    inset: 28%;
+    border-radius: 50%;
+    border: 1.5px dashed rgba(148,163,184,0.65);
+  }
+  @media (max-width: 460px) {
+    .sheet { grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<a class="back-btn" href="/">← 돌아가기</a>
+
+<h1>🫧 무한 뽁뽁이</h1>
+<p class="sub">클릭하거나 손가락/마우스로 쭉 문질러서 터뜨리세요. 가끔 황금 뽁뽁이도 나옵니다.</p>
+
+<div class="bar">
+  <div class="stat">터뜨린 개수: <span id="popped-total">0</span></div>
+  <div class="stat">황금 뽁뽁이: <span id="gold-total">0</span></div>
+  <button class="btn" id="refill-btn">새 뽁뽁이 꺼내기</button>
+  <button class="btn alt" id="auto-btn">자동 리필: 켜짐</button>
+</div>
+
+<div class="sheet" id="sheet"></div>
+
+<script>
+  const sheet = document.getElementById('sheet');
+  const poppedTotalEl = document.getElementById('popped-total');
+  const goldTotalEl = document.getElementById('gold-total');
+  const refillBtn = document.getElementById('refill-btn');
+  const autoBtn = document.getElementById('auto-btn');
+
+  let totalPopped = parseInt(localStorage.getItem('bubble_popped') || '0', 10);
+  let totalGold = parseInt(localStorage.getItem('bubble_gold') || '0', 10);
+  let autoRefill = true;
+  let isDown = false;
+  let remaining = 0;
+  let audioCtx = null;
+
+  poppedTotalEl.textContent = totalPopped;
+  goldTotalEl.textContent = totalGold;
+
+  function playPop(isGold) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+
+      // 짧은 노이즈 + 피치 드롭으로 뽁뽁이 터지는 소리 합성
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = isGold ? 'triangle' : 'sine';
+      const base = isGold ? 920 : 420 + Math.random() * 180;
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.055);
+      gain.gain.setValueAtTime(isGold ? 0.18 : 0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.065);
+
+      if (isGold) {
+        const osc2 = audioCtx.createOscillator();
+        const g2 = audioCtx.createGain();
+        osc2.frequency.setValueAtTime(1320, now + 0.04);
+        g2.gain.setValueAtTime(0.1, now + 0.04);
+        g2.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc2.connect(g2);
+        g2.connect(audioCtx.destination);
+        osc2.start(now + 0.04);
+        osc2.stop(now + 0.19);
+      }
+    } catch (_) {}
+  }
+
+  function popBubble(el) {
+    if (!el || !el.classList.contains('bubble') || el.classList.contains('popped')) return;
+    el.classList.add('popped');
+    const isGold = el.classList.contains('gold');
+    playPop(isGold);
+
+    totalPopped++;
+    remaining--;
+    if (isGold) totalGold++;
+
+    poppedTotalEl.textContent = totalPopped;
+    goldTotalEl.textContent = totalGold;
+    localStorage.setItem('bubble_popped', totalPopped);
+    localStorage.setItem('bubble_gold', totalGold);
+
+    if (remaining <= 0 && autoRefill) {
+      setTimeout(buildSheet, 380);
+    }
+  }
+
+  function buildSheet() {
+    sheet.innerHTML = '';
+    const count = 48;
+    remaining = count;
+    for (let i = 0; i < count; i++) {
+      const b = document.createElement('div');
+      b.className = 'bubble' + (Math.random() < 0.07 ? ' gold' : '');
+      b.addEventListener('pointerdown', e => {
+        isDown = true;
+        popBubble(b);
+      });
+      b.addEventListener('pointerenter', () => {
+        if (isDown) popBubble(b);
+      });
+      sheet.appendChild(b);
+    }
+  }
+
+  window.addEventListener('pointerup', () => isDown = false);
+  sheet.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    popBubble(el);
+  }, { passive: true });
+
+  refillBtn.addEventListener('click', buildSheet);
+  autoBtn.addEventListener('click', () => {
+    autoRefill = !autoRefill;
+    autoBtn.textContent = `자동 리필: ${autoRefill ? '켜짐' : '꺼짐'}`;
+  });
+
+  buildSheet();
+</script>
+</body>
+</html>

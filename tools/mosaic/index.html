@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>사진 모자이크 · 블러 처리기</title>
+<link rel="stylesheet" href="/assets/common.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 16px 48px;
+    min-height: 100vh;
+  }
+  h1 { margin-bottom: 6px; text-align: center; }
+  .sub { color: #666; font-size: 14px; margin-bottom: 20px; text-align: center; }
+  .panel {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    padding: 18px 20px;
+    width: 100%;
+    max-width: 760px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .file-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #2196F3;
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .file-label:hover { background: #1976D2; }
+  input[type="file"] { display: none; }
+  .btn {
+    border: 1px solid #d5d9e0;
+    background: #f8f9fb;
+    color: #333;
+    padding: 8px 13px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover:not(:disabled) { background: #eef1f6; }
+  .btn.active { background: #222; color: #fff; border-color: #222; }
+  .btn.primary { background: #16a34a; color: #fff; border-color: #16a34a; }
+  .btn.primary:hover:not(:disabled) { background: #15803d; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .slider-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #444;
+    font-weight: 600;
+  }
+  .slider-group input[type="range"] { width: 110px; cursor: pointer; }
+  .canvas-box {
+    width: 100%;
+    max-width: 760px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 300px;
+    justify-content: center;
+  }
+  .drop-hint {
+    border: 2px dashed #cbd5e1;
+    border-radius: 10px;
+    padding: 48px 24px;
+    text-align: center;
+    color: #64748b;
+    width: 100%;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .drop-hint.over { border-color: #2196F3; background: #eff6ff; }
+  .stage {
+    position: relative;
+    display: none;
+    max-width: 100%;
+    line-height: 0;
+  }
+  canvas {
+    max-width: 100%;
+    max-height: 68vh;
+    height: auto;
+    border-radius: 6px;
+    cursor: crosshair;
+    touch-action: none;
+    background: #111;
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: transparent;
+  }
+  .tip { font-size: 12px; color: #888; margin-top: 10px; text-align: center; }
+</style>
+</head>
+<body class="tool">
+<a class="back-btn" href="/">← 돌아가기</a>
+
+<h1>사진 모자이크 · 블러 처리기</h1>
+<p class="sub">서버 전송 없이 브라우저에서 얼굴·번호판·개인정보를 빠르게 가리세요.</p>
+
+<div class="panel">
+  <div class="row">
+    <label class="file-label" for="upload">📷 사진 선택</label>
+    <input type="file" id="upload" accept="image/*">
+    <button class="btn" id="undo-btn" disabled>↩ 실행 취소</button>
+    <button class="btn" id="reset-btn" disabled>초기화</button>
+    <button class="btn" id="compare-btn" disabled>원본 보기 (누르고 있기)</button>
+    <button class="btn primary" id="download-btn" disabled style="margin-left:auto;">💾 PNG 저장</button>
+  </div>
+
+  <div class="row">
+    <span style="font-size:13px;font-weight:700;color:#555;">방식:</span>
+    <button class="btn active" data-mode="rect">네모 드래그</button>
+    <button class="btn" data-mode="brush">브러시 칠하기</button>
+
+    <span style="font-size:13px;font-weight:700;color:#555;margin-left:8px;">효과:</span>
+    <button class="btn active" data-effect="mosaic">모자이크</button>
+    <button class="btn" data-effect="blur">블러</button>
+    <button class="btn" data-effect="black">검은 띠</button>
+    <button class="btn" data-effect="emoji">이모지 😎</button>
+  </div>
+
+  <div class="row">
+    <label class="slider-group">
+      <span>강도 / 크기</span>
+      <input type="range" id="strength" min="6" max="50" value="18">
+      <span id="strength-val">18</span>
+    </label>
+    <label class="slider-group" id="brush-size-wrap" style="display:none;">
+      <span>브러시 굵기</span>
+      <input type="range" id="brush-size" min="15" max="120" value="44">
+      <span id="brush-val">44px</span>
+    </label>
+    <label class="slider-group" id="emoji-wrap" style="display:none;">
+      <span>스티커</span>
+      <select id="emoji-select" class="btn" style="padding:5px 8px;">
+        <option value="😎">😎 선글라스</option>
+        <option value="🙈">🙈 부끄</option>
+        <option value="⭐">⭐ 별</option>
+        <option value="🐱">🐱 고양이</option>
+        <option value="🤡">🤡 광대</option>
+        <option value="🔒">🔒 자물쇠</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<div class="canvas-box">
+  <div class="drop-hint" id="drop-hint">
+    이미지를 여기에 끌어다 놓거나 <strong>사진 선택</strong> 버튼을 눌러주세요.<br>
+    <span style="font-size:12px;color:#94a3b8;display:inline-block;margin-top:6px;">Ctrl+V로 클립보드 이미지 붙여넣기도 가능합니다.</span>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="canvas"></canvas>
+    <canvas id="overlay"></canvas>
+  </div>
+  <p class="tip" id="tip" style="display:none;">드래그해서 가릴 영역을 지정하세요. (Ctrl+Z 실행 취소)</p>
+</div>
+
+<script>
+  const upload = document.getElementById('upload');
+  const dropHint = document.getElementById('drop-hint');
+  const stage = document.getElementById('stage');
+  const tip = document.getElementById('tip');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const overlay = document.getElementById('overlay');
+  const octx = overlay.getContext('2d');
+
+  const undoBtn = document.getElementById('undo-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const compareBtn = document.getElementById('compare-btn');
+  const downloadBtn = document.getElementById('download-btn');
+  const strengthInput = document.getElementById('strength');
+  const strengthVal = document.getElementById('strength-val');
+  const brushSizeInput = document.getElementById('brush-size');
+  const brushVal = document.getElementById('brush-val');
+  const brushSizeWrap = document.getElementById('brush-size-wrap');
+  const emojiWrap = document.getElementById('emoji-wrap');
+  const emojiSelect = document.getElementById('emoji-select');
+
+  let mode = 'rect';
+  let effect = 'mosaic';
+  let originalImg = null;
+  let history = [];
+  let savedSnapshot = null;
+  let drawing = false;
+  let startX = 0, startY = 0;
+
+  document.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-mode]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      brushSizeWrap.style.display = mode === 'brush' ? 'flex' : 'none';
+    });
+  });
+
+  document.querySelectorAll('[data-effect]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-effect]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      effect = btn.dataset.effect;
+      emojiWrap.style.display = effect === 'emoji' ? 'flex' : 'none';
+    });
+  });
+
+  strengthInput.addEventListener('input', () => strengthVal.textContent = strengthInput.value);
+  brushSizeInput.addEventListener('input', () => brushVal.textContent = brushSizeInput.value + 'px');
+
+  function loadFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        originalImg = img;
+        const maxDim = 1800;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const r = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * r);
+          h = Math.round(h * r);
+        }
+        canvas.width = overlay.width = w;
+        canvas.height = overlay.height = h;
+        ctx.drawImage(img, 0, 0, w, h);
+        history = [ctx.getImageData(0, 0, w, h)];
+        dropHint.style.display = 'none';
+        stage.style.display = 'inline-block';
+        tip.style.display = 'block';
+        updateButtons();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  upload.addEventListener('change', e => loadFile(e.target.files[0]));
+  dropHint.addEventListener('click', () => upload.click());
+  dropHint.addEventListener('dragover', e => { e.preventDefault(); dropHint.classList.add('over'); });
+  dropHint.addEventListener('dragleave', () => dropHint.classList.remove('over'));
+  dropHint.addEventListener('drop', e => {
+    e.preventDefault();
+    dropHint.classList.remove('over');
+    loadFile(e.dataTransfer.files[0]);
+  });
+  window.addEventListener('paste', e => {
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+    if (item) loadFile(item.getAsFile());
+  });
+
+  function updateButtons() {
+    const hasImg = !!originalImg;
+    undoBtn.disabled = history.length <= 1;
+    resetBtn.disabled = !hasImg;
+    compareBtn.disabled = !hasImg;
+    downloadBtn.disabled = !hasImg;
+  }
+
+  function pushHistory() {
+    if (history.length > 25) history.shift();
+    history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+    updateButtons();
+  }
+
+  function undo() {
+    if (history.length <= 1) return;
+    history.pop();
+    ctx.putImageData(history[history.length - 1], 0, 0);
+    updateButtons();
+  }
+
+  undoBtn.addEventListener('click', undo);
+  window.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undo();
+    }
+  });
+
+  resetBtn.addEventListener('click', () => {
+    if (!originalImg) return;
+    ctx.drawImage(originalImg, 0, 0, canvas.width, canvas.height);
+    history = [ctx.getImageData(0, 0, canvas.width, canvas.height)];
+    updateButtons();
+  });
+
+  function showOriginal() {
+    if (!originalImg) return;
+    savedSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(originalImg, 0, 0, canvas.width, canvas.height);
+  }
+  function hideOriginal() {
+    if (!savedSnapshot) return;
+    ctx.putImageData(savedSnapshot, 0, 0);
+    savedSnapshot = null;
+  }
+  compareBtn.addEventListener('mousedown', showOriginal);
+  compareBtn.addEventListener('mouseup', hideOriginal);
+  compareBtn.addEventListener('mouseleave', hideOriginal);
+  compareBtn.addEventListener('touchstart', e => { e.preventDefault(); showOriginal(); });
+  compareBtn.addEventListener('touchend', hideOriginal);
+
+  downloadBtn.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.download = 'mosaic-photo.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (cx - rect.left) * (canvas.width / rect.width),
+      y: (cy - rect.top) * (canvas.height / rect.height)
+    };
+  }
+
+  function applyMosaic(x, y, w, h, blockSize, isCircle = false) {
+    const rx = Math.max(0, Math.floor(x));
+    const ry = Math.max(0, Math.floor(y));
+    const rw = Math.min(canvas.width - rx, Math.ceil(w));
+    const rh = Math.min(canvas.height - ry, Math.ceil(h));
+    if (rw <= 0 || rh <= 0) return;
+
+    const imgData = ctx.getImageData(rx, ry, rw, rh);
+    const data = imgData.data;
+    const cx = rw / 2, cy = rh / 2, rSq = (Math.min(rw, rh) / 2) ** 2;
+
+    for (let py = 0; py < rh; py += blockSize) {
+      for (let px = 0; px < rw; px += blockSize) {
+        if (isCircle && ((px + blockSize / 2 - cx) ** 2 + (py + blockSize / 2 - cy) ** 2 > rSq)) continue;
+        let r = 0, g = 0, b = 0, count = 0;
+        for (let dy = 0; dy < blockSize && py + dy < rh; dy++) {
+          for (let dx = 0; dx < blockSize && px + dx < rw; dx++) {
+            const idx = ((py + dy) * rw + (px + dx)) * 4;
+            r += data[idx]; g += data[idx + 1]; b += data[idx + 2]; count++;
+          }
+        }
+        r = Math.round(r / count); g = Math.round(g / count); b = Math.round(b / count);
+        for (let dy = 0; dy < blockSize && py + dy < rh; dy++) {
+          for (let dx = 0; dx < blockSize && px + dx < rw; dx++) {
+            const idx = ((py + dy) * rw + (px + dx)) * 4;
+            data[idx] = r; data[idx + 1] = g; data[idx + 2] = b;
+          }
+        }
+      }
+    }
+    ctx.putImageData(imgData, rx, ry);
+  }
+
+  function applyBlur(x, y, w, h, radius, isCircle = false) {
+    const tmp = document.createElement('canvas');
+    tmp.width = canvas.width;
+    tmp.height = canvas.height;
+    const tctx = tmp.getContext('2d');
+    tctx.filter = `blur(${Math.max(4, Math.round(radius * 0.7))}px)`;
+    tctx.drawImage(canvas, 0, 0);
+
+    ctx.save();
+    ctx.beginPath();
+    if (isCircle) ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+    else ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.drawImage(tmp, 0, 0);
+    ctx.restore();
+  }
+
+  function applyEffect(x, y, w, h, isCircle = false) {
+    const s = parseInt(strengthInput.value, 10);
+    if (effect === 'mosaic') {
+      applyMosaic(x, y, w, h, Math.max(4, s), isCircle);
+    } else if (effect === 'blur') {
+      applyBlur(x, y, w, h, s, isCircle);
+    } else if (effect === 'black') {
+      ctx.save();
+      ctx.fillStyle = '#0a0a0a';
+      ctx.beginPath();
+      if (isCircle) ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+      else ctx.rect(x, y, w, h);
+      ctx.fill();
+      ctx.restore();
+    } else if (effect === 'emoji') {
+      const size = Math.max(24, Math.min(w, h));
+      ctx.save();
+      ctx.font = `${size}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emojiSelect.value, x + w / 2, y + h / 2 + size * 0.06);
+      ctx.restore();
+    }
+  }
+
+  function onDown(e) {
+    if (!originalImg) return;
+    e.preventDefault();
+    drawing = true;
+    const p = getPos(e);
+    startX = p.x; startY = p.y;
+    if (mode === 'brush') {
+      const r = parseInt(brushSizeInput.value, 10) * (canvas.width / canvas.getBoundingClientRect().width);
+      applyEffect(p.x - r / 2, p.y - r / 2, r, r, true);
+    }
+  }
+
+  function onMove(e) {
+    if (!drawing) return;
+    e.preventDefault();
+    const p = getPos(e);
+    if (mode === 'rect') {
+      octx.clearRect(0, 0, overlay.width, overlay.height);
+      octx.strokeStyle = '#2196F3';
+      octx.lineWidth = Math.max(2, canvas.width / 350);
+      octx.setLineDash([6, 4]);
+      octx.fillStyle = 'rgba(33, 150, 243, 0.16)';
+      const rx = Math.min(startX, p.x), ry = Math.min(startY, p.y);
+      const rw = Math.abs(p.x - startX), rh = Math.abs(p.y - startY);
+      octx.fillRect(rx, ry, rw, rh);
+      octx.strokeRect(rx, ry, rw, rh);
+    } else {
+      const r = parseInt(brushSizeInput.value, 10) * (canvas.width / canvas.getBoundingClientRect().width);
+      applyEffect(p.x - r / 2, p.y - r / 2, r, r, true);
+    }
+  }
+
+  function onUp(e) {
+    if (!drawing) return;
+    drawing = false;
+    if (mode === 'rect') {
+      const p = e.changedTouches ? getPos({ touches: e.changedTouches }) : getPos(e);
+      octx.clearRect(0, 0, overlay.width, overlay.height);
+      const rx = Math.min(startX, p.x), ry = Math.min(startY, p.y);
+      const rw = Math.abs(p.x - startX), rh = Math.abs(p.y - startY);
+      if (rw > 4 && rh > 4) {
+        applyEffect(rx, ry, rw, rh, false);
+        pushHistory();
+      }
+    } else {
+      pushHistory();
+    }
+  }
+
+  canvas.addEventListener('mousedown', onDown);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+  canvas.addEventListener('touchstart', onDown, { passive: false });
+  window.addEventListener('touchmove', onMove, { passive: false });
+  window.addEventListener('touchend', onUp);
+</script>
+</body>
+</html>

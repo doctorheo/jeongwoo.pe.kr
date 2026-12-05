@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>절대 누르지 마세요</title>
+<link rel="stylesheet" href="/assets/common.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+    background: #111318;
+    color: #f1f5f9;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 72px 16px 40px;
+    overflow: hidden;
+    transition: transform 0.6s ease, background 0.4s ease;
+    user-select: none;
+  }
+  body.flipped { transform: rotate(180deg); }
+  body.shake { animation: shake 0.35s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-10px, 6px); }
+    40% { transform: translate(10px, -6px); }
+    60% { transform: translate(-8px, -4px); }
+    80% { transform: translate(8px, 4px); }
+  }
+  .speech {
+    max-width: 520px;
+    min-height: 76px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.45;
+    margin-bottom: 34px;
+    padding: 0 12px;
+    color: #f8fafc;
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .big-btn {
+    position: relative;
+    width: 190px;
+    height: 190px;
+    border-radius: 50%;
+    border: none;
+    background: radial-gradient(circle at 35% 30%, #ff6b6b, #dc2626 55%, #7f1d1d 100%);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 14px 0 #7f1d1d, 0 22px 35px rgba(220, 38, 38, 0.45), inset 0 4px 12px rgba(255,255,255,0.35);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, left 0.2s ease, top 0.2s ease, width 0.25s ease, height 0.25s ease;
+  }
+  .big-btn:active {
+    transform: translateY(10px) scale(0.98);
+    box-shadow: 0 4px 0 #7f1d1d, 0 8px 18px rgba(220, 38, 38, 0.35);
+  }
+  .big-btn.decoy {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    font-size: 13px;
+    background: radial-gradient(circle at 35% 30%, #94a3b8, #475569 70%, #1e293b 100%);
+    box-shadow: 0 8px 0 #1e293b;
+  }
+  .hud {
+    margin-top: 28px;
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+    font-size: 13px;
+    color: #94a3b8;
+  }
+  .pill {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 6px 14px;
+    border-radius: 999px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(90px);
+    background: #facc15;
+    color: #111;
+    font-weight: 800;
+    font-size: 14px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    z-index: 999;
+    white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<a class="back-btn" href="/">← 돌아가기</a>
+
+<div class="speech" id="speech">경고: 이 버튼은 절대 누르지 마세요.</div>
+
+<div class="stage" id="stage">
+  <button class="big-btn" id="main-btn">누르지<br>마세요</button>
+</div>
+
+<div class="hud">
+  <div class="pill">불복종 횟수: <strong id="count">0</strong>회</div>
+  <div class="pill">해금한 업적: <strong id="ach-count">0</strong> / 5</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const speech = document.getElementById('speech');
+  const stage = document.getElementById('stage');
+  const btn = document.getElementById('main-btn');
+  const countEl = document.getElementById('count');
+  const achCountEl = document.getElementById('ach-count');
+  const toast = document.getElementById('toast');
+
+  let count = 0;
+  let dodgeLeft = 0;
+  const achievements = new Set();
+  let audioCtx = null;
+
+  function playTone(freq, type = 'sine', dur = 0.1) {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  let toastTimer = null;
+  function unlock(id, label) {
+    if (achievements.has(id)) return;
+    achievements.add(id);
+    achCountEl.textContent = achievements.size;
+    toast.textContent = `🏆 업적 달성: ${label}`;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+  }
+
+  const lines = [
+    '방금 누르지 말라고 했잖아요.',
+    '진짜로 아무 일도 안 일어납니다. 그만 누르세요.',
+    '왜 이렇게 말을 안 들으시죠?',
+    '한 번만 더 누르면 버튼이 도망갑니다.',
+    '어라, 잡히셨네요. 이번엔 작아집니다.',
+    '크기가 작아도 기어코 누르시네...',
+    '잠깐만요. 화면을 뒤집겠습니다.',
+    '어지럽지 않으세요? 다시 돌려드릴게요.',
+    '자, 이 중에 진짜 버튼이 있을까요?',
+    '축하합니다. 아무 보상도 없는 10회 돌파!',
+    '사실 이 버튼은 누를수록 서버 전기세만 0원 나갑니다.',
+    '손가락 운동은 충분히 되신 것 같은데요.',
+    '이제 정말 할 말이 떨어졌습니다.',
+    '아니 진짜 계속 누르시네...',
+    '당신의 승리입니다. (하지만 여전히 아무 일도 안 일어남)'
+  ];
+
+  function resetBtnStyle() {
+    btn.style.position = 'relative';
+    btn.style.left = '';
+    btn.style.top = '';
+    btn.style.width = '190px';
+    btn.style.height = '190px';
+    btn.style.fontSize = '20px';
+    document.querySelectorAll('.decoy').forEach(d => d.remove());
+  }
+
+  btn.addEventListener('mouseenter', () => {
+    if (dodgeLeft > 0) {
+      dodgeLeft--;
+      btn.style.position = 'absolute';
+      const maxX = Math.max(40, stage.clientWidth - 190);
+      const maxY = Math.max(20, stage.clientHeight - 190);
+      btn.style.left = Math.floor(Math.random() * maxX) + 'px';
+      btn.style.top = Math.floor(Math.random() * maxY) + 'px';
+      playTone(620, 'triangle', 0.06);
+    }
+  });
+
+  btn.addEventListener('click', () => {
+    count++;
+    countEl.textContent = count;
+    playTone(220 + (count % 8) * 55, 'sawtooth', 0.09);
+
+    document.body.classList.remove('shake');
+    void document.body.offsetWidth;
+    document.body.classList.add('shake');
+
+    const msg = count <= lines.length
+      ? lines[count - 1]
+      : `${count}번째 클릭... 혹시 이 버튼과 정드셨나요?`;
+    speech.textContent = msg;
+
+    if (count === 1) unlock('first', '청개구리의 시작');
+    if (count === 4) {
+      dodgeLeft = 3;
+      btn.innerHTML = '잡아봐라';
+    }
+    if (count === 5) {
+      resetBtnStyle();
+      btn.style.width = '82px';
+      btn.style.height = '82px';
+      btn.style.fontSize = '12px';
+      btn.innerHTML = '작아짐';
+    }
+    if (count === 6) {
+      resetBtnStyle();
+      btn.innerHTML = '누르지<br>마세요';
+    }
+    if (count === 7) {
+      document.body.classList.add('flipped');
+      unlock('flip', '세상이 뒤집혀도 누른다');
+    }
+    if (count === 8) {
+      document.body.classList.remove('flipped');
+    }
+    if (count === 9) {
+      resetBtnStyle();
+      btn.style.position = 'absolute';
+      btn.style.left = Math.floor(Math.random() * 65 + 10) + '%';
+      btn.style.top = '40px';
+      btn.style.width = '104px';
+      btn.style.height = '104px';
+      btn.style.fontSize = '13px';
+      btn.innerHTML = '진짜?';
+      for (let i = 0; i < 4; i++) {
+        const d = document.createElement('button');
+        d.className = 'big-btn decoy';
+        d.textContent = '가짜임';
+        d.style.left = (10 + i * 22) + '%';
+        d.style.top = (120 + (i % 2) * 35) + 'px';
+        d.addEventListener('click', () => {
+          speech.textContent = '그건 가짜 버튼인데요? ㅋㅋ';
+          playTone(140, 'square', 0.14);
+          d.remove();
+        });
+        stage.appendChild(d);
+      }
+    }
+    if (count === 10) {
+      resetBtnStyle();
+      btn.innerHTML = '누르지<br>마세요';
+      unlock('ten', '고집불통 10회');
+    }
+    if (count === 20) unlock('twenty', '시간이 꽤 많으시군요');
+    if (count === 50) unlock('fifty', '전설의 버튼 파괴자');
+  });
+</script>
+</body>
+</html>

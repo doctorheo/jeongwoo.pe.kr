@@ -18,11 +18,20 @@
     justify-content: center;
     padding: 72px 16px 40px;
     overflow: hidden;
-    transition: transform 0.6s ease, background 0.4s ease;
+    transition: transform 0.6s ease, background 0.4s ease, filter 0.4s ease;
     user-select: none;
+    -webkit-user-select: none;
   }
   body.flipped { transform: rotate(180deg); }
-  body.shake { animation: shake 0.35s ease; }
+  body.mirrored { transform: scaleX(-1); }
+  body.tilted { transform: rotate(10deg); }
+  body.noir { filter: grayscale(100%) contrast(1.25); }
+  body.blurry { filter: blur(3.2px); }
+  body.inverted { filter: invert(1) hue-rotate(180deg); }
+  body.disco { animation: discoBg 0.7s linear infinite; }
+  body.siren { animation: sirenBg 0.55s ease-in-out infinite; }
+  body.sleepy { background: #030406; }
+  body.shake { animation: shake 0.32s ease; }
   @keyframes shake {
     0%, 100% { transform: translate(0, 0); }
     20% { transform: translate(-10px, 6px); }
@@ -30,22 +39,49 @@
     60% { transform: translate(-8px, -4px); }
     80% { transform: translate(8px, 4px); }
   }
+  @keyframes discoBg {
+    0% { background: #2e1065; }
+    33% { background: #1e3a8a; }
+    66% { background: #701a75; }
+    100% { background: #2e1065; }
+  }
+  @keyframes sirenBg {
+    0%, 100% { background: #111318; }
+    50% { background: #450a0a; }
+  }
+  @keyframes spinBtn {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    25% { transform: scale(1.1); }
+    45% { transform: scale(0.96); }
+    65% { transform: scale(1.07); }
+  }
+  @keyframes jelly {
+    0%, 100% { transform: scale(1, 1); }
+    30% { transform: scale(1.22, 0.78); }
+    60% { transform: scale(0.84, 1.16); }
+  }
   .speech {
-    max-width: 520px;
+    max-width: 560px;
     min-height: 76px;
     text-align: center;
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 800;
     line-height: 1.45;
-    margin-bottom: 34px;
+    margin-bottom: 24px;
     padding: 0 12px;
     color: #f8fafc;
+    position: relative;
+    z-index: 5;
   }
   .stage {
     position: relative;
     width: 100%;
     max-width: 640px;
-    height: 260px;
+    height: 300px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -62,34 +98,136 @@
     font-weight: 900;
     cursor: pointer;
     box-shadow: 0 14px 0 #7f1d1d, 0 22px 35px rgba(220, 38, 38, 0.45), inset 0 4px 12px rgba(255,255,255,0.35);
-    transition: transform 0.12s ease, box-shadow 0.12s ease, left 0.2s ease, top 0.2s ease, width 0.25s ease, height 0.25s ease;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, left 0.18s ease, top 0.18s ease, width 0.25s ease, height 0.25s ease, opacity 0.25s ease, border-radius 0.25s ease;
+    z-index: 3;
   }
   .big-btn:active {
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(10px) scale(0.97);
     box-shadow: 0 4px 0 #7f1d1d, 0 8px 18px rgba(220, 38, 38, 0.35);
+  }
+  .big-btn.theme-blue {
+    background: radial-gradient(circle at 35% 30%, #60a5fa, #2563eb 55%, #1e3a8a 100%);
+    box-shadow: 0 14px 0 #1e3a8a, 0 22px 35px rgba(37, 99, 235, 0.45), inset 0 4px 12px rgba(255,255,255,0.35);
+  }
+  .big-btn.theme-gold {
+    background: radial-gradient(circle at 35% 30%, #fef08a, #eab308 55%, #854d0e 100%);
+    color: #422006;
+    box-shadow: 0 14px 0 #854d0e, 0 22px 40px rgba(234, 179, 8, 0.55), inset 0 4px 12px rgba(255,255,255,0.5);
+  }
+  .big-btn.theme-rainbow {
+    background: conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ec4899, #ef4444);
+    box-shadow: 0 14px 0 #312e81, 0 0 36px rgba(236, 72, 153, 0.65);
+  }
+  .big-btn.theme-cookie {
+    background: radial-gradient(circle at 35% 30%, #e6b88a, #b4733c 65%, #6b3e19 100%);
+    box-shadow: 0 14px 0 #5c3312, 0 20px 30px rgba(180, 115, 60, 0.45);
+    font-size: 64px !important;
+  }
+  .big-btn.theme-pixel {
+    border-radius: 8px;
+    background: #ef4444;
+    box-shadow: 0 12px 0 #991b1b, 8px 0 0 #7f1d1d, -8px 0 0 #7f1d1d;
+    font-family: monospace;
+  }
+  .big-btn.ghost { opacity: 0.09; }
+  .big-btn.ghost:hover { opacity: 0.32; }
+  .big-btn.spinning { animation: spinBtn 1.6s linear infinite; }
+  .big-btn.heartbeat { animation: heartbeat 0.7s ease-in-out infinite; }
+  .big-btn.jelly-pop { animation: jelly 0.45s ease; }
+  .big-btn.shielded {
+    outline: 6px dashed #38bdf8;
+    outline-offset: 12px;
   }
   .big-btn.decoy {
     position: absolute;
-    width: 96px;
-    height: 96px;
+    width: 92px;
+    height: 92px;
     font-size: 13px;
     background: radial-gradient(circle at 35% 30%, #94a3b8, #475569 70%, #1e293b 100%);
     box-shadow: 0 8px 0 #1e293b;
+    z-index: 2;
+  }
+  .shutter {
+    position: fixed;
+    top: -100vh;
+    left: 0;
+    width: 100vw;
+    height: 76vh;
+    background: repeating-linear-gradient(180deg, #334155 0px, #334155 26px, #1e293b 26px, #1e293b 32px);
+    border-bottom: 10px solid #facc15;
+    z-index: 20;
+    transition: top 0.55s cubic-bezier(0.2, 0.9, 0.3, 1);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 18px;
+    font-weight: 900;
+    font-size: 20px;
+    color: #facc15;
+    letter-spacing: 2px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.7);
+    pointer-events: auto;
+  }
+  .shutter.down { top: 0; }
+  .letterbox {
+    position: fixed;
+    left: 0;
+    width: 100vw;
+    height: 0;
+    background: #000;
+    z-index: 15;
+    transition: height 0.5s ease;
+    pointer-events: none;
+  }
+  .letterbox.top { top: 0; }
+  .letterbox.bottom { bottom: 0; }
+  body.cinema .letterbox { height: 74px; }
+  .flash-overlay {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 900;
+    transition: opacity 0.45s ease;
+  }
+  .confetti {
+    position: fixed;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+    z-index: 800;
+    border-radius: 2px;
   }
   .hud {
-    margin-top: 28px;
+    margin-top: 22px;
     display: flex;
-    gap: 14px;
+    gap: 10px;
     flex-wrap: wrap;
     justify-content: center;
     font-size: 13px;
     color: #94a3b8;
+    position: relative;
+    z-index: 5;
   }
   .pill {
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.12);
-    padding: 6px 14px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.14);
+    padding: 7px 14px;
     border-radius: 999px;
+    color: #e2e8f0;
+  }
+  .pill.clickable {
+    cursor: pointer;
+    transition: background 0.15s, transform 0.15s;
+  }
+  .pill.clickable:hover { background: rgba(250, 204, 21, 0.2); border-color: #facc15; color: #fef08a; }
+  .gimmick-tag {
+    font-size: 12px;
+    color: #38bdf8;
+    min-height: 18px;
+    margin-top: 10px;
+    font-weight: 700;
   }
   .toast {
     position: fixed;
@@ -102,16 +240,85 @@
     font-size: 14px;
     padding: 10px 18px;
     border-radius: 999px;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-    z-index: 999;
+    z-index: 1000;
     white-space: nowrap;
   }
   .toast.show { transform: translateX(-50%) translateY(0); }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 1100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #1e293b;
+    color: #f1f5f9;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 540px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .modal-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    font-size: 16px;
+  }
+  .modal-close {
+    background: rgba(255,255,255,0.1);
+    border: none;
+    color: #fff;
+    padding: 5px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  .ach-list {
+    padding: 14px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .ach-item {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 10px 12px;
+    opacity: 0.55;
+  }
+  .ach-item.done {
+    background: rgba(250, 204, 21, 0.12);
+    border-color: rgba(250, 204, 21, 0.45);
+    opacity: 1;
+  }
+  .ach-title { font-weight: 800; font-size: 13px; color: #facc15; margin-bottom: 3px; }
+  .ach-item:not(.done) .ach-title { color: #94a3b8; }
+  .ach-desc { font-size: 12px; color: #cbd5e1; }
 </style>
 </head>
 <body>
 <a class="back-btn" href="/">← 돌아가기</a>
+
+<div class="shutter" id="shutter">⛔ 영업 종료 — 셔터 내려감 ⛔</div>
+<div class="letterbox top"></div>
+<div class="letterbox bottom"></div>
+<div class="flash-overlay" id="flash"></div>
 
 <div class="speech" id="speech">경고: 이 버튼은 절대 누르지 마세요.</div>
 
@@ -119,12 +326,24 @@
   <button class="big-btn" id="main-btn">누르지<br>마세요</button>
 </div>
 
+<div class="gimmick-tag" id="gimmick-tag"></div>
+
 <div class="hud">
   <div class="pill">불복종 횟수: <strong id="count">0</strong>회</div>
-  <div class="pill">해금한 업적: <strong id="ach-count">0</strong> / 5</div>
+  <button class="pill clickable" id="ach-open">🏆 업적 도감: <strong id="ach-count">0</strong> / <span id="ach-total">30</span></button>
 </div>
 
 <div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="ach-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>🏆 업적 도감 (<span id="modal-ach-count">0</span> / <span id="modal-ach-total">30</span>)</span>
+      <button class="modal-close" id="ach-close">닫기</button>
+    </div>
+    <div class="ach-list" id="ach-list"></div>
+  </div>
+</div>
 
 <script>
   const speech = document.getElementById('speech');
@@ -132,16 +351,73 @@
   const btn = document.getElementById('main-btn');
   const countEl = document.getElementById('count');
   const achCountEl = document.getElementById('ach-count');
+  const achTotalEl = document.getElementById('ach-total');
+  const modalAchCountEl = document.getElementById('modal-ach-count');
+  const modalAchTotalEl = document.getElementById('modal-ach-total');
+  const achModal = document.getElementById('ach-modal');
+  const achListEl = document.getElementById('ach-list');
+  const gimmickTag = document.getElementById('gimmick-tag');
+  const shutter = document.getElementById('shutter');
+  const flash = document.getElementById('flash');
   const toast = document.getElementById('toast');
+
+  const ACHIEVEMENTS = [
+    { id: 'first', title: '청개구리의 시작', desc: '누르지 말라는 버튼을 1회 클릭' },
+    { id: 'dodge', title: '끝까지 쫓아간다', desc: '도망가는 버튼을 기어코 잡아 클릭' },
+    { id: 'flip', title: '세상이 뒤집혀도 누른다', desc: '화면이 180도 뒤집힌 채로 클릭' },
+    { id: 'decoy', title: '가짜에 속으셨네요 ㅋㅋ', desc: '가짜 버튼을 1회 클릭' },
+    { id: 'decoy_master', title: '가짜 버튼 청소부', desc: '가짜 버튼을 5회 이상 클릭' },
+    { id: 'ten', title: '고집불통 10회', desc: '버튼을 10회 클릭' },
+    { id: 'blue', title: '파란색도 못 참지', desc: '파란색으로 변신한 버튼을 클릭' },
+    { id: 'twenty', title: '시간이 꽤 많으시군요', desc: '버튼을 20회 클릭' },
+    { id: 'fifty', title: '반백의 반항아', desc: '버튼을 50회 클릭' },
+    { id: 'dvd', title: '움직이는 표적 명중!', desc: '통통 튕겨다니는 버튼을 클릭' },
+    { id: 'blur', title: '흐려져도 난 누른다', desc: '안구건조증 블러 상태에서 클릭' },
+    { id: 'rainbow', title: '디스코 킹', desc: '무지개 디스코 모드에서 클릭' },
+    { id: 'micro', title: '개미 눈썰미', desc: '초소형 개미 버튼을 클릭' },
+    { id: 'hundred', title: '100회 돌파! (보상 없음)', desc: '버튼을 100회 클릭' },
+    { id: 'ghost', title: '유령도 잡는 손가락', desc: '투명해진 유령 버튼을 클릭' },
+    { id: 'shutter', title: '영업 종료 셔터 뚫기', desc: '셔터가 내려온 틈으로 버튼 클릭' },
+    { id: 'boom', title: '가짜 자폭 생존자', desc: '자폭 시퀀스를 무사히 돌파' },
+    { id: 'c144', title: '12의 제곱, 완벽한 숫자', desc: '버튼을 144회 클릭' },
+    { id: 'c150', title: '149에서 못 멈춘 사람', desc: '149회 유혹을 못 참고 150회 돌파' },
+    { id: 'mole', title: '두더지 잡기 장인', desc: '순간이동하는 버튼을 클릭' },
+    { id: 'mirror', title: '거울 속의 반항아', desc: '좌우 반전 상태에서 클릭' },
+    { id: 'c200', title: '무소유의 경지', desc: '버튼을 200회 클릭' },
+    { id: 'cookie', title: '쿠키 냠냠 🍪', desc: '쿠키로 변신한 버튼을 클릭' },
+    { id: 'c255', title: '8비트 오버플로우 직전', desc: '255회 도달 및 레트로 모드 진입' },
+    { id: 'invert', title: '네거티브 감성', desc: '색상 반전 상태에서 클릭' },
+    { id: 'c300', title: '불복종의 제왕', desc: '버튼을 300회 클릭' },
+    { id: 'c315', title: '전설의 완주자', desc: '준비된 315개 멘트를 전부 정복' },
+    { id: 'overkill', title: '끝났는데 왜 또 눌러요?', desc: '320회 이상 클릭' },
+    { id: 'speed', title: '광클 머신', desc: '1초 안에 5회 이상 연속 클릭' },
+    { id: 'patient', title: '잠깐의 평화', desc: '버튼을 안 누르고 10초 동안 버티기' },
+    { id: 'miss', title: '헛스윙!', desc: '버튼 말고 빈 배경을 5회 클릭' }
+  ];
 
   let count = 0;
   let dodgeLeft = 0;
-  const achievements = new Set();
+  let decoyClicks = 0;
+  let bgMisses = 0;
+  let recentClicks = [];
+  let idleTimer = null;
+  let bounceRaf = null;
+  let moleInterval = null;
+  let magnetMode = false;
+  let activeGimmick = '';
+
+  const achievements = new Set(JSON.parse(localStorage.getItem('ub_achievements') || '[]'));
+  achTotalEl.textContent = ACHIEVEMENTS.length;
+  modalAchTotalEl.textContent = ACHIEVEMENTS.length;
+  achCountEl.textContent = achievements.size;
+  modalAchCountEl.textContent = achievements.size;
+
   let audioCtx = null;
 
   function playTone(freq, type = 'sine', dur = 0.1) {
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
       osc.type = type;
@@ -155,15 +431,69 @@
     } catch (_) {}
   }
 
-  let toastTimer = null;
-  function unlock(id, label) {
+  let toastQueue = [];
+  let toastBusy = false;
+  function showNextToast() {
+    if (toastBusy || toastQueue.length === 0) return;
+    toastBusy = true;
+    toast.textContent = toastQueue.shift();
+    toast.classList.add('show');
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => {
+        toastBusy = false;
+        showNextToast();
+      }, 260);
+    }, 2100);
+  }
+
+  function unlock(id) {
     if (achievements.has(id)) return;
+    const item = ACHIEVEMENTS.find(a => a.id === id);
+    if (!item) return;
     achievements.add(id);
     achCountEl.textContent = achievements.size;
-    toast.textContent = `🏆 업적 달성: ${label}`;
-    toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+    modalAchCountEl.textContent = achievements.size;
+    try { localStorage.setItem('ub_achievements', JSON.stringify([...achievements])); } catch (_) {}
+    toastQueue.push(`🏆 업적 달성: ${item.title}`);
+    showNextToast();
+  }
+
+  function renderAchModal() {
+    achListEl.innerHTML = ACHIEVEMENTS.map(a => {
+      const done = achievements.has(a.id);
+      return `<div class="ach-item ${done ? 'done' : ''}">
+        <div class="ach-title">${done ? '🏆 ' + a.title : '🔒 ???'}</div>
+        <div class="ach-desc">${done ? a.desc : '힌트: ' + a.desc}</div>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('ach-open').addEventListener('click', e => {
+    e.stopPropagation();
+    renderAchModal();
+    achModal.classList.add('open');
+  });
+  document.getElementById('ach-close').addEventListener('click', () => achModal.classList.remove('open'));
+  achModal.addEventListener('click', e => { if (e.target === achModal) achModal.classList.remove('open'); });
+
+  function spawnConfetti(num = 30) {
+    const colors = ['#facc15', '#ef4444', '#3b82f6', '#10b981', '#ec4899', '#a855f7'];
+    for (let i = 0; i < num; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.background = colors[i % colors.length];
+      c.style.left = (window.innerWidth * 0.2 + Math.random() * window.innerWidth * 0.6) + 'px';
+      c.style.top = '-12px';
+      document.body.appendChild(c);
+      const vx = (Math.random() - 0.5) * 260;
+      const vy = 260 + Math.random() * 340;
+      const rot = (Math.random() - 0.5) * 720;
+      c.animate([
+        { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+        { transform: `translate(${vx}px, ${vy}px) rotate(${rot}deg)`, opacity: 0 }
+      ], { duration: 1100 + Math.random() * 700, easing: 'cubic-bezier(0.2, 0.8, 0.4, 1)' }).onfinish = () => c.remove();
+    }
   }
 
   const lines = [
@@ -515,95 +845,469 @@
     '🏆 315회! 준비된 모든 멘트를 정복하셨습니다! 당신은 전설입니다!'
   ];
 
-  function resetBtnStyle() {
+  function stopMotion() {
+    if (bounceRaf) { cancelAnimationFrame(bounceRaf); bounceRaf = null; }
+    if (moleInterval) { clearInterval(moleInterval); moleInterval = null; }
+    magnetMode = false;
+  }
+
+  function resetAllVisuals() {
+    stopMotion();
+    dodgeLeft = 0;
+    activeGimmick = '';
+    gimmickTag.textContent = '';
+    document.body.classList.remove('flipped', 'mirrored', 'tilted', 'noir', 'blurry', 'inverted', 'disco', 'siren', 'sleepy', 'cinema');
+    shutter.classList.remove('down');
+    btn.className = 'big-btn';
     btn.style.position = 'relative';
     btn.style.left = '';
     btn.style.top = '';
     btn.style.width = '190px';
     btn.style.height = '190px';
     btn.style.fontSize = '20px';
+    btn.innerHTML = '누르지<br>마세요';
     document.querySelectorAll('.decoy').forEach(d => d.remove());
   }
 
-  btn.addEventListener('mouseenter', () => {
+  function moveRandomInStage(size) {
+    btn.style.position = 'absolute';
+    const maxX = Math.max(10, stage.clientWidth - size);
+    const maxY = Math.max(10, stage.clientHeight - size);
+    btn.style.left = Math.floor(Math.random() * maxX) + 'px';
+    btn.style.top = Math.floor(Math.random() * maxY) + 'px';
+  }
+
+  function spawnDecoys(num, label = '가짜임') {
+    for (let i = 0; i < num; i++) {
+      const d = document.createElement('button');
+      d.className = 'big-btn decoy';
+      d.textContent = label;
+      const maxX = Math.max(20, stage.clientWidth - 96);
+      const maxY = Math.max(20, stage.clientHeight - 96);
+      d.style.left = Math.floor(Math.random() * maxX) + 'px';
+      d.style.top = Math.floor(Math.random() * maxY) + 'px';
+      d.addEventListener('click', e => {
+        e.stopPropagation();
+        decoyClicks++;
+        unlock('decoy');
+        if (decoyClicks >= 5) unlock('decoy_master');
+        speech.textContent = '그건 가짜 버튼인데요? ㅋㅋ';
+        playTone(140, 'square', 0.14);
+        d.remove();
+      });
+      stage.appendChild(d);
+    }
+  }
+
+  function startBounce(speed = 3.6, size = 124) {
+    stopMotion();
+    btn.style.position = 'absolute';
+    btn.style.width = size + 'px';
+    btn.style.height = size + 'px';
+    btn.style.fontSize = '15px';
+    let x = 20, y = 20, vx = speed, vy = speed * 0.85;
+    function step() {
+      const maxX = Math.max(10, stage.clientWidth - size);
+      const maxY = Math.max(10, stage.clientHeight - size);
+      x += vx; y += vy;
+      if (x <= 0 || x >= maxX) { vx = -vx; x = Math.max(0, Math.min(maxX, x)); }
+      if (y <= 0 || y >= maxY) { vy = -vy; y = Math.max(0, Math.min(maxY, y)); }
+      btn.style.left = x + 'px';
+      btn.style.top = y + 'px';
+      bounceRaf = requestAnimationFrame(step);
+    }
+    bounceRaf = requestAnimationFrame(step);
+  }
+
+  function startMole(ms = 950, size = 110) {
+    stopMotion();
+    btn.style.width = size + 'px';
+    btn.style.height = size + 'px';
+    btn.style.fontSize = '14px';
+    moveRandomInStage(size);
+    moleInterval = setInterval(() => moveRandomInStage(size), ms);
+  }
+
+  function tryDodge() {
     if (dodgeLeft > 0) {
       dodgeLeft--;
-      btn.style.position = 'absolute';
-      const maxX = Math.max(40, stage.clientWidth - 190);
-      const maxY = Math.max(20, stage.clientHeight - 190);
-      btn.style.left = Math.floor(Math.random() * maxX) + 'px';
-      btn.style.top = Math.floor(Math.random() * maxY) + 'px';
-      playTone(620, 'triangle', 0.06);
+      const sz = parseInt(btn.style.width, 10) || 190;
+      moveRandomInStage(sz);
+      playTone(640, 'triangle', 0.06);
+      return true;
+    }
+    return false;
+  }
+
+  btn.addEventListener('mouseenter', () => {
+    tryDodge();
+    if (magnetMode) {
+      const sz = parseInt(btn.style.width, 10) || 150;
+      moveRandomInStage(sz);
     }
   });
 
-  btn.addEventListener('click', () => {
+  btn.addEventListener('touchstart', e => {
+    if (dodgeLeft > 0) {
+      e.preventDefault();
+      tryDodge();
+    }
+  }, { passive: false });
+
+  // 배경 헛스윙 감지
+  document.body.addEventListener('click', e => {
+    if (e.target === document.body || e.target === stage) {
+      bgMisses++;
+      if (bgMisses >= 5) unlock('miss');
+    }
+  });
+
+  // 10초 인내심 타이머
+  function resetIdleTimer() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (count > 0) unlock('patient');
+    }, 10000);
+  }
+  resetIdleTimer();
+
+  function triggerRandomChaos() {
+    resetAllVisuals();
+    const pool = ['dodge', 'dvd', 'mole', 'ghost', 'micro', 'disco', 'blue', 'decoys', 'flip', 'spin'];
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    activeGimmick = pick;
+    if (pick === 'dodge') { dodgeLeft = 3; btn.innerHTML = '잡아봐라'; gimmickTag.textContent = '⚡ 특수 상태: 도망 모드'; }
+    else if (pick === 'dvd') { startBounce(4.2, 118); btn.innerHTML = 'DVD'; gimmickTag.textContent = '⚡ 특수 상태: DVD 튕김 모드'; }
+    else if (pick === 'mole') { startMole(900, 104); btn.innerHTML = '두더지'; gimmickTag.textContent = '⚡ 특수 상태: 두더지 순간이동'; }
+    else if (pick === 'ghost') { btn.classList.add('ghost'); btn.innerHTML = '유령...'; gimmickTag.textContent = '⚡ 특수 상태: 투명 유령'; }
+    else if (pick === 'micro') { btn.style.width = '42px'; btn.style.height = '42px'; btn.style.fontSize = '9px'; btn.innerHTML = '개미'; gimmickTag.textContent = '⚡ 특수 상태: 초소형 개미'; }
+    else if (pick === 'disco') { document.body.classList.add('disco'); btn.classList.add('theme-rainbow'); gimmickTag.textContent = '⚡ 특수 상태: 디스코 파티'; }
+    else if (pick === 'blue') { btn.classList.add('theme-blue'); btn.innerHTML = '파랑이'; gimmickTag.textContent = '⚡ 특수 상태: 파란색 위장'; }
+    else if (pick === 'decoys') { btn.style.width = '104px'; btn.style.height = '104px'; btn.style.fontSize = '13px'; moveRandomInStage(104); btn.innerHTML = '진짜?'; spawnDecoys(6); gimmickTag.textContent = '⚡ 특수 상태: 가짜 버튼 소환'; }
+    else if (pick === 'flip') { document.body.classList.add('flipped'); gimmickTag.textContent = '⚡ 특수 상태: 화면 뒤집힘'; }
+    else if (pick === 'spin') { btn.classList.add('spinning'); gimmickTag.textContent = '⚡ 특수 상태: 빙글빙글 회전'; }
+  }
+
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    resetIdleTimer();
+
+    // 직전 특수 상태 업적 체크 (특수 상태에서 눌렀을 때 해금)
+    if (activeGimmick === 'dodge') unlock('dodge');
+    if (document.body.classList.contains('flipped')) unlock('flip');
+    if (btn.classList.contains('theme-blue')) unlock('blue');
+    if (activeGimmick === 'dvd') unlock('dvd');
+    if (document.body.classList.contains('blurry')) unlock('blur');
+    if (btn.classList.contains('theme-rainbow')) unlock('rainbow');
+    if (activeGimmick === 'micro') unlock('micro');
+    if (btn.classList.contains('ghost')) unlock('ghost');
+    if (shutter.classList.contains('down')) unlock('shutter');
+    if (activeGimmick === 'mole') unlock('mole');
+    if (document.body.classList.contains('mirrored')) unlock('mirror');
+    if (btn.classList.contains('theme-cookie')) unlock('cookie');
+    if (document.body.classList.contains('inverted')) unlock('invert');
+
+    // 광클 감지
+    const now = performance.now();
+    recentClicks = recentClicks.filter(t => now - t < 1000);
+    recentClicks.push(now);
+    if (recentClicks.length >= 5) unlock('speed');
+
     count++;
     countEl.textContent = count;
-    playTone(220 + (count % 8) * 55, 'sawtooth', 0.09);
+    playTone(220 + (count % 10) * 52, count % 3 === 0 ? 'triangle' : 'sawtooth', 0.08);
 
-    document.body.classList.remove('shake');
-    void document.body.offsetWidth;
-    document.body.classList.add('shake');
+    if (!document.body.classList.contains('flipped') && !document.body.classList.contains('mirrored') && !document.body.classList.contains('tilted')) {
+      document.body.classList.remove('shake');
+      void document.body.offsetWidth;
+      document.body.classList.add('shake');
+    }
 
     const msg = count <= lines.length
       ? lines[count - 1]
       : `${count}번째 클릭... 혹시 이 버튼과 정드셨나요?`;
     speech.textContent = msg;
 
-    if (count === 1) unlock('first', '청개구리의 시작');
+    // 횟수별 업적
+    if (count === 1) unlock('first');
+    if (count === 10) unlock('ten');
+    if (count === 20) unlock('twenty');
+    if (count === 50) unlock('fifty');
+    if (count === 100) unlock('hundred');
+    if (count === 144) unlock('c144');
+    if (count === 150) unlock('c150');
+    if (count === 200) unlock('c200');
+    if (count === 255) unlock('c255');
+    if (count === 300) unlock('c300');
+    if (count === 315) unlock('c315');
+    if (count === 320) unlock('overkill');
+
+    // 구간별 특수 동작 이벤트
     if (count === 4) {
+      resetAllVisuals();
       dodgeLeft = 3;
+      activeGimmick = 'dodge';
       btn.innerHTML = '잡아봐라';
-    }
-    if (count === 5) {
-      resetBtnStyle();
-      btn.style.width = '82px';
-      btn.style.height = '82px';
-      btn.style.fontSize = '12px';
+      gimmickTag.textContent = '⚡ 특수 상태: 도망가는 버튼 (3회 회피)';
+    } else if (count === 5) {
+      resetAllVisuals();
+      btn.style.width = '82px'; btn.style.height = '82px'; btn.style.fontSize = '12px';
       btn.innerHTML = '작아짐';
-    }
-    if (count === 6) {
-      resetBtnStyle();
-      btn.innerHTML = '누르지<br>마세요';
-    }
-    if (count === 7) {
+      gimmickTag.textContent = '⚡ 특수 상태: 축소';
+    } else if (count === 6) {
+      resetAllVisuals();
+    } else if (count === 7) {
+      resetAllVisuals();
       document.body.classList.add('flipped');
-      unlock('flip', '세상이 뒤집혀도 누른다');
-    }
-    if (count === 8) {
-      document.body.classList.remove('flipped');
-    }
-    if (count === 9) {
-      resetBtnStyle();
-      btn.style.position = 'absolute';
-      btn.style.left = Math.floor(Math.random() * 65 + 10) + '%';
-      btn.style.top = '40px';
-      btn.style.width = '104px';
-      btn.style.height = '104px';
-      btn.style.fontSize = '13px';
+      gimmickTag.textContent = '⚡ 특수 상태: 화면 180도 뒤집힘';
+    } else if (count === 8) {
+      resetAllVisuals();
+    } else if (count === 9) {
+      resetAllVisuals();
+      btn.style.width = '104px'; btn.style.height = '104px'; btn.style.fontSize = '13px';
+      moveRandomInStage(104);
       btn.innerHTML = '진짜?';
-      for (let i = 0; i < 4; i++) {
-        const d = document.createElement('button');
-        d.className = 'big-btn decoy';
-        d.textContent = '가짜임';
-        d.style.left = (10 + i * 22) + '%';
-        d.style.top = (120 + (i % 2) * 35) + 'px';
-        d.addEventListener('click', () => {
-          speech.textContent = '그건 가짜 버튼인데요? ㅋㅋ';
-          playTone(140, 'square', 0.14);
-          d.remove();
-        });
-        stage.appendChild(d);
-      }
+      spawnDecoys(4);
+      gimmickTag.textContent = '⚡ 특수 상태: 진짜 버튼 찾기';
+    } else if (count === 10) {
+      resetAllVisuals();
+    } else if (count === 19) {
+      resetAllVisuals();
+      btn.classList.add('theme-blue');
+      btn.innerHTML = '파란 버튼';
+      gimmickTag.textContent = '⚡ 특수 상태: 파란색 위장';
+    } else if (count === 21) {
+      resetAllVisuals();
+    } else if (count === 24) {
+      resetAllVisuals();
+      btn.style.position = 'absolute';
+      btn.style.left = '8px'; btn.style.top = '170px';
+      btn.style.width = '110px'; btn.style.height = '110px'; btn.style.fontSize = '14px';
+      btn.innerHTML = '삐짐 😤';
+      gimmickTag.textContent = '⚡ 특수 상태: 구석에 삐짐';
+    } else if (count === 26) {
+      resetAllVisuals();
+    } else if (count === 35) {
+      btn.classList.remove('jelly-pop');
+      void btn.offsetWidth;
+      btn.classList.add('jelly-pop');
+      gimmickTag.textContent = '⚡ 특수 상태: 말랑말랑 젤리';
+    } else if (count === 45) {
+      resetAllVisuals();
+      document.body.classList.add('noir');
+      gimmickTag.textContent = '⚡ 특수 상태: 철학 흑백 누아르';
+    } else if (count === 49) {
+      resetAllVisuals();
+      btn.innerHTML = '👀<br>지켜보는 중';
+    } else if (count === 50) {
+      resetAllVisuals();
+      btn.classList.add('theme-gold');
+      btn.innerHTML = '50회!';
+      spawnConfetti(18);
+    } else if (count === 54) {
+      resetAllVisuals();
+      activeGimmick = 'dvd';
+      startBounce(3.8, 126);
+      btn.innerHTML = '잡아봐!';
+      gimmickTag.textContent = '⚡ 특수 상태: DVD 튕김 모드';
+    } else if (count === 57) {
+      resetAllVisuals();
+    } else if (count === 62) {
+      resetAllVisuals();
+      document.body.classList.add('sleepy');
+      gimmickTag.textContent = '⚡ 특수 상태: 새벽 감성 소등';
+    } else if (count === 65) {
+      resetAllVisuals();
+    } else if (count === 70) {
+      resetAllVisuals();
+      btn.style.width = '255px'; btn.style.height = '255px'; btn.style.fontSize = '26px';
+      btn.innerHTML = '거대화!!';
+      gimmickTag.textContent = '⚡ 특수 상태: 거대 버튼';
+    } else if (count === 72) {
+      resetAllVisuals();
+    } else if (count === 77) {
+      resetAllVisuals();
+      document.body.classList.add('blurry');
+      gimmickTag.textContent = '⚡ 특수 상태: 안구건조증 블러';
+    } else if (count === 79) {
+      resetAllVisuals();
+    } else if (count === 85) {
+      resetAllVisuals();
+      document.body.classList.add('disco');
+      btn.classList.add('theme-rainbow', 'spinning');
+      btn.innerHTML = '디스코!';
+      gimmickTag.textContent = '⚡ 특수 상태: 무지개 디스코 파티';
+    } else if (count === 88) {
+      resetAllVisuals();
+    } else if (count === 92) {
+      resetAllVisuals();
+      activeGimmick = 'micro';
+      btn.style.width = '38px'; btn.style.height = '38px'; btn.style.fontSize = '9px';
+      btn.innerHTML = '개미';
+      gimmickTag.textContent = '⚡ 특수 상태: 초소형 개미 버튼';
+    } else if (count === 94) {
+      resetAllVisuals();
+    } else if (count === 97) {
+      btn.classList.add('heartbeat');
+      gimmickTag.textContent = '⚡ 특수 상태: 100회 임박 두근두근';
+    } else if (count === 100) {
+      resetAllVisuals();
+      spawnConfetti(4); // 의도적으로 아주 초라한 폭죽 4개!
+      gimmickTag.textContent = '🎉 초라한 폭죽 4조각 발사됨';
+    } else if (count === 112) {
+      resetAllVisuals();
+      btn.classList.add('ghost');
+      btn.innerHTML = '유령...';
+      gimmickTag.textContent = '⚡ 특수 상태: 반투명 유령 버튼';
+    } else if (count === 115) {
+      resetAllVisuals();
+    } else if (count === 121) {
+      btn.innerHTML = '빨강이 ❤️';
+    } else if (count === 129) {
+      resetAllVisuals();
+      shutter.classList.add('down');
+      btn.style.position = 'absolute';
+      btn.style.top = '205px';
+      btn.style.width = '90px'; btn.style.height = '90px'; btn.style.fontSize = '12px';
+      btn.innerHTML = '틈새!';
+      gimmickTag.textContent = '⚡ 특수 상태: 셔터 내려감 (아래 틈새로 클릭!)';
+    } else if (count === 131) {
+      resetAllVisuals();
+    } else if (count === 134) {
+      btn.classList.add('shielded');
+      gimmickTag.textContent = '⚡ 특수 상태: 허접한 점선 방어막';
+    } else if (count === 136) {
+      resetAllVisuals();
+      document.body.classList.add('siren');
+      gimmickTag.textContent = '🚨 시스템 경고: 자폭 시퀀스';
+    } else if (count === 141) {
+      resetAllVisuals();
+      unlock('boom');
+      flash.style.opacity = '0.92';
+      setTimeout(() => flash.style.opacity = '0', 120);
+      playTone(90, 'sawtooth', 0.35);
+    } else if (count === 149) {
+      resetAllVisuals();
+      dodgeLeft = 4;
+      activeGimmick = 'dodge';
+      btn.innerHTML = '멈춰봐!';
+      gimmickTag.textContent = '⚡ 특수 상태: 149회 철벽 방어';
+    } else if (count === 150) {
+      resetAllVisuals();
+      spawnConfetti(22);
+    } else if (count === 155) {
+      resetAllVisuals();
+      document.body.classList.add('tilted');
+      gimmickTag.textContent = '⚡ 특수 상태: 화면 기울어짐';
+    } else if (count === 158) {
+      resetAllVisuals();
+    } else if (count === 168) {
+      resetAllVisuals();
+      activeGimmick = 'mole';
+      startMole(920, 108);
+      btn.innerHTML = '뿅!';
+      gimmickTag.textContent = '⚡ 특수 상태: 두더지 잡기 모드';
+    } else if (count === 171) {
+      resetAllVisuals();
+    } else if (count === 180) {
+      resetAllVisuals();
+      document.body.classList.add('mirrored');
+      gimmickTag.textContent = '⚡ 특수 상태: 거울 좌우 반전';
+    } else if (count === 183) {
+      resetAllVisuals();
+    } else if (count === 190) {
+      resetAllVisuals();
+      btn.style.width = '96px'; btn.style.height = '96px'; btn.style.fontSize = '13px';
+      moveRandomInStage(96);
+      btn.innerHTML = '진짜!';
+      spawnDecoys(8, '가짜!');
+      gimmickTag.textContent = '⚡ 특수 상태: 가짜 버튼 8인방';
+    } else if (count === 192) {
+      resetAllVisuals();
+    } else if (count === 200) {
+      resetAllVisuals();
+      btn.classList.add('theme-gold');
+      btn.innerHTML = '200회<br>돌파!';
+      spawnConfetti(45);
+    } else if (count === 202) {
+      resetAllVisuals();
+    } else if (count === 216) {
+      resetAllVisuals();
+      document.body.classList.add('cinema');
+      gimmickTag.textContent = '🎬 엔딩 크레딧 상영 중...';
+    } else if (count === 223) {
+      resetAllVisuals();
+    } else if (count === 227) {
+      resetAllVisuals();
+      btn.classList.add('theme-cookie');
+      btn.innerHTML = '🍪';
+      gimmickTag.textContent = '⚡ 특수 상태: 바삭한 쿠키 버튼';
+    } else if (count === 229) {
+      resetAllVisuals();
+    } else if (count === 242) {
+      resetAllVisuals();
+      magnetMode = true;
+      btn.style.width = '130px'; btn.style.height = '130px';
+      moveRandomInStage(130);
+      btn.innerHTML = '밀당 중';
+      gimmickTag.textContent = '⚡ 특수 상태: 자석 반발 밀당';
+    } else if (count === 244) {
+      resetAllVisuals();
+    } else if (count === 255) {
+      resetAllVisuals();
+      document.body.classList.add('inverted');
+      btn.classList.add('theme-pixel');
+      btn.innerHTML = '0xFF';
+      gimmickTag.textContent = '⚡ 특수 상태: 8비트 레트로 반전';
+    } else if (count === 258) {
+      resetAllVisuals();
+    } else if (count === 270) {
+      resetAllVisuals();
+      activeGimmick = 'dvd';
+      startBounce(4.5, 118);
+      btn.classList.add('spinning');
+      btn.innerHTML = '빙글빙글';
+      gimmickTag.textContent = '⚡ 특수 상태: 회전 DVD 콤보';
+    } else if (count === 273) {
+      resetAllVisuals();
+    } else if (count === 280) {
+      resetAllVisuals();
+      activeGimmick = 'micro';
+      btn.classList.add('ghost');
+      btn.style.width = '40px'; btn.style.height = '40px'; btn.style.fontSize = '9px';
+      btn.innerHTML = '유령개미';
+      gimmickTag.textContent = '⚡ 특수 상태: 투명 개미 콤보';
+    } else if (count === 282) {
+      resetAllVisuals();
+    } else if (count === 290) {
+      resetAllVisuals();
+      document.body.classList.add('siren');
+      btn.style.width = '94px'; btn.style.height = '94px'; btn.style.fontSize = '12px';
+      moveRandomInStage(94);
+      btn.innerHTML = '300임박';
+      spawnDecoys(9, '함정');
+      gimmickTag.textContent = '🚨 특수 상태: 300회 최종 관문';
+    } else if (count === 292) {
+      resetAllVisuals();
+    } else if (count === 300) {
+      resetAllVisuals();
+      btn.classList.add('theme-gold', 'heartbeat');
+      btn.style.width = '230px'; btn.style.height = '230px'; btn.style.fontSize = '24px';
+      btn.innerHTML = '👑<br>300회!';
+      spawnConfetti(70);
+      gimmickTag.textContent = '👑 불복종의 제왕 등극!';
+    } else if (count === 302) {
+      resetAllVisuals();
+    } else if (count === 315) {
+      resetAllVisuals();
+      document.body.classList.add('disco');
+      btn.classList.add('theme-rainbow', 'heartbeat');
+      btn.innerHTML = '🏆<br>전설!';
+      spawnConfetti(100);
+      gimmickTag.textContent = '🏆 315개 멘트 완전 정복!';
+    } else if (count > 315 && count % 5 === 0) {
+      triggerRandomChaos();
     }
-    if (count === 10) {
-      resetBtnStyle();
-      btn.innerHTML = '누르지<br>마세요';
-      unlock('ten', '고집불통 10회');
-    }
-    if (count === 20) unlock('twenty', '시간이 꽤 많으시군요');
-    if (count === 50) unlock('fifty', '전설의 버튼 파괴자');
   });
 </script>
 </body>

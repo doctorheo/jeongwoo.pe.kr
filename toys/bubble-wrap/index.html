@@ -2,11 +2,11 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>무한 뽁뽁이</title>
 <link rel="stylesheet" href="/assets/common.css">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body {
     font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
     background: linear-gradient(180deg, #e0f2fe 0%, #f1f5f9 100%);
@@ -15,82 +15,56 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 64px 16px 40px;
+    padding: 64px 14px 36px;
     user-select: none;
+    -webkit-user-select: none;
+    overscroll-behavior: none;
   }
   h1 { font-size: 26px; margin-bottom: 6px; }
-  .sub { font-size: 14px; color: #64748b; margin-bottom: 18px; text-align: center; }
+  .sub { font-size: 14px; color: #64748b; margin-bottom: 16px; text-align: center; }
   .bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
     justify-content: center;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
   .stat {
     background: #fff;
-    padding: 8px 14px;
+    padding: 7px 13px;
     border-radius: 999px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.07);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
   }
   .btn {
     border: none;
     background: #0284c7;
     color: #fff;
-    padding: 9px 15px;
+    padding: 8px 14px;
     border-radius: 999px;
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(2,132,199,0.25);
+    box-shadow: 0 2px 8px rgba(2,132,199,0.22);
   }
-  .btn:hover { background: #0369a1; }
+  .btn:active { transform: scale(0.96); }
   .btn.alt { background: #fff; color: #334155; box-shadow: 0 2px 8px rgba(0,0,0,0.07); }
-  .sheet {
-    background: rgba(255, 255, 255, 0.72);
-    border: 2px solid rgba(255, 255, 255, 0.95);
-    border-radius: 18px;
-    padding: 18px;
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    gap: 10px;
+  .sheet-wrap {
     width: 100%;
     max-width: 520px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 2px solid rgba(255, 255, 255, 0.95);
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.09);
+  }
+  canvas#sheet {
+    display: block;
+    width: 100%;
     touch-action: none;
-  }
-  .bubble {
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.95) 0%, rgba(186,230,253,0.75) 45%, rgba(125,211,252,0.85) 100%);
-    box-shadow: inset -3px -4px 8px rgba(2,132,199,0.22), inset 2px 2px 6px rgba(255,255,255,0.9), 0 4px 8px rgba(15,23,42,0.12);
     cursor: pointer;
-    transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
-    position: relative;
-  }
-  .bubble:hover:not(.popped) { transform: scale(1.06); }
-  .bubble.gold:not(.popped) {
-    background: radial-gradient(circle at 32% 28%, #fef9c3 0%, #fde047 50%, #eab308 100%);
-    box-shadow: inset -3px -4px 8px rgba(161,98,7,0.3), 0 0 12px rgba(250,204,21,0.55);
-  }
-  .bubble.popped {
-    transform: scale(0.84);
-    background: radial-gradient(circle at 50% 50%, rgba(226,232,240,0.45), rgba(203,213,225,0.75));
-    box-shadow: inset 2px 2px 6px rgba(100,116,139,0.25);
-    cursor: default;
-  }
-  .bubble.popped::after {
-    content: '';
-    position: absolute;
-    inset: 28%;
-    border-radius: 50%;
-    border: 1.5px dashed rgba(148,163,184,0.65);
-  }
-  @media (max-width: 460px) {
-    .sheet { grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 12px; }
   }
 </style>
 </head>
@@ -98,119 +72,362 @@
 <a class="back-btn" href="/">← 돌아가기</a>
 
 <h1>🫧 무한 뽁뽁이</h1>
-<p class="sub">클릭하거나 손가락/마우스로 쭉 문질러서 터뜨리세요. 가끔 황금 뽁뽁이도 나옵니다.</p>
+<p class="sub">손가락이나 마우스로 쭉 문질러 주루룩 터뜨리세요. 멀티터치도 지원합니다!</p>
 
 <div class="bar">
   <div class="stat">터뜨린 개수: <span id="popped-total">0</span></div>
   <div class="stat">황금 뽁뽁이: <span id="gold-total">0</span></div>
-  <button class="btn" id="refill-btn">새 뽁뽁이 꺼내기</button>
+  <button class="btn" id="refill-btn">새 뽁뽁이</button>
   <button class="btn alt" id="auto-btn">자동 리필: 켜짐</button>
+  <button class="btn alt" id="sound-btn">소리: 켜짐</button>
 </div>
 
-<div class="sheet" id="sheet"></div>
+<div class="sheet-wrap">
+  <canvas id="sheet"></canvas>
+</div>
 
 <script>
-  const sheet = document.getElementById('sheet');
+  const canvas = document.getElementById('sheet');
+  const ctx = canvas.getContext('2d', { alpha: true });
   const poppedTotalEl = document.getElementById('popped-total');
   const goldTotalEl = document.getElementById('gold-total');
   const refillBtn = document.getElementById('refill-btn');
   const autoBtn = document.getElementById('auto-btn');
+  const soundBtn = document.getElementById('sound-btn');
 
   let totalPopped = parseInt(localStorage.getItem('bubble_popped') || '0', 10);
   let totalGold = parseInt(localStorage.getItem('bubble_gold') || '0', 10);
   let autoRefill = true;
-  let isDown = false;
-  let remaining = 0;
-  let audioCtx = null;
+  let soundOn = true;
 
   poppedTotalEl.textContent = totalPopped;
   goldTotalEl.textContent = totalGold;
 
-  function playPop(isGold) {
+  // 그리드 설정 (모바일은 6열×8행, PC는 8열×6행)
+  let cols = 8;
+  let rows = 6;
+  let cellSize = 60;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let bubbles = []; // { popped: bool, gold: bool, popTime: number }
+  let remaining = 0;
+  let refillTimer = null;
+
+  // 오프스크린 스프라이트 캐시 (리페인트 비용 최소화)
+  const sprites = { normal: null, gold: null, popped: null };
+
+  // 디바운스 저장 & DOM 업데이트
+  let saveTimer = null;
+  let hudDirty = false;
+  function scheduleSave() {
+    if (!hudDirty) {
+      hudDirty = true;
+      requestAnimationFrame(() => {
+        poppedTotalEl.textContent = totalPopped;
+        goldTotalEl.textContent = totalGold;
+        hudDirty = false;
+      });
+    }
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem('bubble_popped', String(totalPopped));
+        localStorage.setItem('bubble_gold', String(totalGold));
+      } catch (_) {}
+    }, 400);
+  }
+
+  // 경량 Web Audio 버퍼 (매번 오실레이터 노드 생성 대신 미리 생성된 짧은 버퍼 재생)
+  let audioCtx = null;
+  let popBuffer = null;
+  let goldBuffer = null;
+  let lastSoundTime = 0;
+
+  function initAudio() {
+    if (!soundOn) return;
     try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      const now = audioCtx.currentTime;
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const sr = audioCtx.sampleRate;
 
-      // 짧은 노이즈 + 피치 드롭으로 뽁뽁이 터지는 소리 합성
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = isGold ? 'triangle' : 'sine';
-      const base = isGold ? 920 : 420 + Math.random() * 180;
-      osc.frequency.setValueAtTime(base, now);
-      osc.frequency.exponentialRampToValueAtTime(95, now + 0.055);
-      gain.gain.setValueAtTime(isGold ? 0.18 : 0.14, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.065);
+        // 일반 뽁뽁이 사운드 버퍼 (55ms)
+        const len1 = Math.floor(sr * 0.055);
+        popBuffer = audioCtx.createBuffer(1, len1, sr);
+        const d1 = popBuffer.getChannelData(0);
+        for (let i = 0; i < len1; i++) {
+          const t = i / sr;
+          const env = Math.exp(-t * 68);
+          const freq = 480 * Math.exp(-t * 32) + 95;
+          const click = i < sr * 0.005 ? (Math.random() * 2 - 1) * 0.55 : 0;
+          d1[i] = (Math.sin(2 * Math.PI * freq * t) * 0.75 + click) * env * 0.32;
+        }
 
-      if (isGold) {
-        const osc2 = audioCtx.createOscillator();
-        const g2 = audioCtx.createGain();
-        osc2.frequency.setValueAtTime(1320, now + 0.04);
-        g2.gain.setValueAtTime(0.1, now + 0.04);
-        g2.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        osc2.connect(g2);
-        g2.connect(audioCtx.destination);
-        osc2.start(now + 0.04);
-        osc2.stop(now + 0.19);
+        // 황금 뽁뽁이 사운드 버퍼 (140ms)
+        const len2 = Math.floor(sr * 0.14);
+        goldBuffer = audioCtx.createBuffer(1, len2, sr);
+        const d2 = goldBuffer.getChannelData(0);
+        for (let i = 0; i < len2; i++) {
+          const t = i / sr;
+          const env = Math.exp(-t * 24);
+          d2[i] = (Math.sin(2 * Math.PI * 880 * t) * 0.5 + Math.sin(2 * Math.PI * 1320 * t) * 0.5) * env * 0.28;
+        }
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
       }
     } catch (_) {}
   }
 
-  function popBubble(el) {
-    if (!el || !el.classList.contains('bubble') || el.classList.contains('popped')) return;
-    el.classList.add('popped');
-    const isGold = el.classList.contains('gold');
-    playPop(isGold);
+  function playPop(isGold) {
+    if (!soundOn) return;
+    const nowMs = performance.now();
+    // 너무 빠른 연타 시 오디오 스레드 과부하 방지 (최소 16ms 간격)
+    if (!isGold && nowMs - lastSoundTime < 16) return;
+    lastSoundTime = nowMs;
 
-    totalPopped++;
-    remaining--;
-    if (isGold) totalGold++;
+    initAudio();
+    if (!audioCtx || !popBuffer) return;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = isGold ? goldBuffer : popBuffer;
+      src.playbackRate.value = isGold ? 1 : (0.88 + Math.random() * 0.28);
+      src.connect(audioCtx.destination);
+      src.start();
+    } catch (_) {}
+  }
 
-    poppedTotalEl.textContent = totalPopped;
-    goldTotalEl.textContent = totalGold;
-    localStorage.setItem('bubble_popped', totalPopped);
-    localStorage.setItem('bubble_gold', totalGold);
+  function makeSprite(type, sizePx) {
+    const c = document.createElement('canvas');
+    c.width = sizePx;
+    c.height = sizePx;
+    const g = c.getContext('2d');
+    const cx = sizePx / 2;
+    const cy = sizePx / 2;
+    const r = sizePx * 0.42;
 
-    if (remaining <= 0 && autoRefill) {
-      setTimeout(buildSheet, 380);
+    if (type === 'popped') {
+      const pr = r * 0.84;
+      const grad = g.createRadialGradient(cx, cy, pr * 0.1, cx, cy, pr);
+      grad.addColorStop(0, 'rgba(226, 232, 240, 0.55)');
+      grad.addColorStop(1, 'rgba(203, 213, 225, 0.88)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(cx, cy, pr, 0, Math.PI * 2);
+      g.fill();
+
+      g.strokeStyle = 'rgba(148, 163, 184, 0.7)';
+      g.lineWidth = Math.max(1.2, sizePx * 0.025);
+      g.setLineDash([sizePx * 0.06, sizePx * 0.05]);
+      g.beginPath();
+      g.arc(cx, cy, pr * 0.55, 0, Math.PI * 2);
+      g.stroke();
+    } else {
+      // 미세한 바닥 그림자
+      g.fillStyle = 'rgba(15, 23, 42, 0.1)';
+      g.beginPath();
+      g.arc(cx, cy + sizePx * 0.04, r, 0, Math.PI * 2);
+      g.fill();
+
+      // 버블 본체
+      const grad = g.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.08, cx, cy, r);
+      if (type === 'gold') {
+        grad.addColorStop(0, '#fefce8');
+        grad.addColorStop(0.45, '#fde047');
+        grad.addColorStop(1, '#eab308');
+      } else {
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+        grad.addColorStop(0.45, 'rgba(186, 230, 253, 0.85)');
+        grad.addColorStop(1, 'rgba(125, 211, 252, 0.92)');
+      }
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(cx, cy, r, 0, Math.PI * 2);
+      g.fill();
+
+      // 상단 하이라이트 반사광
+      g.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      g.beginPath();
+      g.ellipse(cx - r * 0.3, cy - r * 0.32, r * 0.24, r * 0.14, -0.6, 0, Math.PI * 2);
+      g.fill();
+    }
+    return c;
+  }
+
+  function rebuildSprites() {
+    const px = Math.max(24, Math.round(cellSize * dpr));
+    sprites.normal = makeSprite('normal', px);
+    sprites.gold = makeSprite('gold', px);
+    sprites.popped = makeSprite('popped', px);
+  }
+
+  function drawCell(idx) {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const b = bubbles[idx];
+    const x = col * cellSize;
+    const y = row * cellSize;
+    ctx.clearRect(x, y, cellSize, cellSize);
+    const sp = b.popped ? sprites.popped : (b.gold ? sprites.gold : sprites.normal);
+    ctx.drawImage(sp, x, y, cellSize, cellSize);
+  }
+
+  function drawAll() {
+    ctx.clearRect(0, 0, cols * cellSize, rows * cellSize);
+    for (let i = 0; i < bubbles.length; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const b = bubbles[i];
+      const sp = b.popped ? sprites.popped : (b.gold ? sprites.gold : sprites.normal);
+      ctx.drawImage(sp, col * cellSize, row * cellSize, cellSize, cellSize);
     }
   }
 
-  function buildSheet() {
-    sheet.innerHTML = '';
-    const count = 48;
+  function resizeCanvas(keepState = true) {
+    const wrapW = canvas.parentElement.clientWidth - 24;
+    const nextCols = wrapW < 420 ? 6 : 8;
+    const nextRows = wrapW < 420 ? 8 : 6;
+    const changedGrid = nextCols !== cols || nextRows !== rows;
+
+    cols = nextCols;
+    rows = nextRows;
+    cellSize = Math.floor(wrapW / cols);
+    const cssW = cellSize * cols;
+    const cssH = cellSize * rows;
+
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    rebuildSprites();
+    if (!keepState || changedGrid || bubbles.length !== cols * rows) {
+      resetBubbles();
+    } else {
+      drawAll();
+    }
+  }
+
+  function resetBubbles() {
+    clearTimeout(refillTimer);
+    const count = cols * rows;
+    bubbles = new Array(count);
     remaining = count;
     for (let i = 0; i < count; i++) {
-      const b = document.createElement('div');
-      b.className = 'bubble' + (Math.random() < 0.07 ? ' gold' : '');
-      b.addEventListener('pointerdown', e => {
-        isDown = true;
-        popBubble(b);
-      });
-      b.addEventListener('pointerenter', () => {
-        if (isDown) popBubble(b);
-      });
-      sheet.appendChild(b);
+      bubbles[i] = { popped: false, gold: Math.random() < 0.07 };
+    }
+    drawAll();
+  }
+
+  function popAtGrid(col, row) {
+    if (col < 0 || col >= cols || row < 0 || row >= rows) return;
+    const idx = row * cols + col;
+    const b = bubbles[idx];
+    if (!b || b.popped) return;
+
+    b.popped = true;
+    remaining--;
+    totalPopped++;
+    if (b.gold) totalGold++;
+
+    drawCell(idx);
+    playPop(b.gold);
+    if (navigator.vibrate) {
+      try { navigator.vibrate(b.gold ? 16 : 6); } catch (_) {}
+    }
+    scheduleSave();
+
+    if (remaining <= 0 && autoRefill) {
+      refillTimer = setTimeout(resetBubbles, 320);
     }
   }
 
-  window.addEventListener('pointerup', () => isDown = false);
-  sheet.addEventListener('touchmove', e => {
-    const t = e.touches[0];
-    const el = document.elementFromPoint(t.clientX, t.clientY);
-    popBubble(el);
-  }, { passive: true });
+  // 좌표 기반 히트 테스트 + 빠른 스와이프 선분 보간 (주루룩 터짐)
+  function popLine(x0, y0, x1, y1) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dist = Math.hypot(dx, dy);
+    const step = Math.max(8, cellSize * 0.35);
+    const steps = Math.max(1, Math.ceil(dist / step));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const x = x0 + dx * t;
+      const y = y0 + dy * t;
+      const col = Math.floor(x / cellSize);
+      const row = Math.floor(y / cellSize);
+      // 원 안쪽 여유 반경 체크
+      const cx = (col + 0.5) * cellSize;
+      const cy = (row + 0.5) * cellSize;
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= (cellSize * 0.48) ** 2) {
+        popAtGrid(col, row);
+      }
+    }
+  }
 
-  refillBtn.addEventListener('click', buildSheet);
+  // 멀티터치 + 마우스 포인터 통합 추적 (getBoundingClientRect 캐싱)
+  const activePointers = new Map();
+  let cachedRect = null;
+
+  function toLocal(clientX, clientY) {
+    if (!cachedRect) cachedRect = canvas.getBoundingClientRect();
+    return {
+      x: clientX - cachedRect.left,
+      y: clientY - cachedRect.top
+    };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    initAudio();
+    cachedRect = canvas.getBoundingClientRect();
+    if (canvas.setPointerCapture) {
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    const p = toLocal(e.clientX, e.clientY);
+    activePointers.set(e.pointerId, p);
+    popLine(p.x, p.y, p.x, p.y);
+  }, { passive: false });
+
+  canvas.addEventListener('pointermove', e => {
+    const prev = activePointers.get(e.pointerId);
+    if (!prev) return;
+    e.preventDefault();
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    let lx = prev.x, ly = prev.y;
+    for (let i = 0; i < events.length; i++) {
+      const p = toLocal(events[i].clientX, events[i].clientY);
+      popLine(lx, ly, p.x, p.y);
+      lx = p.x;
+      ly = p.y;
+    }
+    prev.x = lx;
+    prev.y = ly;
+  }, { passive: false });
+
+  function endPointer(e) {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size === 0) cachedRect = null;
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('lostpointercapture', endPointer);
+
+  window.addEventListener('resize', () => {
+    cachedRect = null;
+    resizeCanvas(true);
+  });
+
+  refillBtn.addEventListener('click', resetBubbles);
   autoBtn.addEventListener('click', () => {
     autoRefill = !autoRefill;
     autoBtn.textContent = `자동 리필: ${autoRefill ? '켜짐' : '꺼짐'}`;
   });
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = `소리: ${soundOn ? '켜짐' : '꺼짐'}`;
+  });
 
-  buildSheet();
+  resizeCanvas(false);
 </script>
 </body>
 </html>
